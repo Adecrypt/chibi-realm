@@ -1,4 +1,4 @@
-import { os, CHAIN_NAME, CONTRACT, json, err, ownersMap } from "@/lib/server";
+import { os, CHAIN_NAME, CONTRACT, json, err, ownersMap, encodeFulfillmentData } from "@/lib/server";
 export const dynamic = "force-dynamic";
 export async function POST(req: Request) {
   try {
@@ -11,6 +11,6 @@ export async function POST(req: Request) {
         consideration: { asset_contract_address: CONTRACT, token_id: String(tokenId) } }) });
     const tx = f.fulfillment_data?.transaction;
     if (!tx) return json({ status: "unavailable", error: "OpenSea did not return a transaction." }, 502);
-    return json({ status: "ready", tokenId: Number(tokenId), transaction: { to: tx.to, value: String(tx.value), data: tx.input_data } });
+    return json({ status: "ready", tokenId: Number(tokenId), transaction: { to: tx.to, value: String(tx.value), data: encodeFulfillmentData(tx.input_data) } });
   } catch (e) { return err(e); }
 }

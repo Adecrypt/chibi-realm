@@ -1,4 +1,4 @@
-import { os, SLUG, CHAIN_NAME, json, err, eth } from "@/lib/server";
+import { os, SLUG, CHAIN_NAME, json, err, eth, encodeFulfillmentData } from "@/lib/server";
 export const dynamic = "force-dynamic";
 // Revalidates the exact listing, then asks OpenSea for fulfillment data.
 export async function POST(req: Request) {
@@ -14,6 +14,6 @@ export async function POST(req: Request) {
     const tx = f.fulfillment_data?.transaction;
     if (!tx) return json({ status: "unavailable", error: "OpenSea did not return a transaction." }, 502);
     return json({ status: "ready", tokenId: Number(tokenId), price, total: price, currency: listing.price.current.currency || "ETH",
-      transaction: { to: tx.to, value: String(tx.value), data: tx.input_data } });
+      transaction: { to: tx.to, value: String(tx.value), data: encodeFulfillmentData(tx.input_data) } });
   } catch (e) { return err(e); }
 }

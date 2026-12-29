@@ -1,4 +1,4 @@
-import { createPublicClient, http, recoverMessageAddress, type Address } from "viem";
+import { createPublicClient, encodeFunctionData, http, recoverMessageAddress, type Address, type Hex } from "viem";
 
 export const SLUG = "chibi-realm-";
 export const CONTRACT = "0x8071628bb4d65b05c7e319942774737643b1625b" as Address;
@@ -138,6 +138,86 @@ export async function verifyChallenge(nonce: string, signature: string): Promise
   } catch {}
   return null;
 }
+// ---- Seaport fulfillment calldata ----
+// OpenSea fulfillment_data returns transaction.input_data as an OBJECT holding the
+// fulfillAdvancedOrder arguments, not hex calldata. eth_sendTransaction needs a hex
+// string, so encode it server-side. If OpenSea ever returns hex, pass it through.
+const offerItem = [
+  { name: "itemType", type: "uint8" }, { name: "token", type: "address" },
+  { name: "identifierOrCriteria", type: "uint256" }, { name: "startAmount", type: "uint256" },
+  { name: "endAmount", type: "uint256" },
+] as const;
+const considerationItem = [
+  ...offerItem, { name: "recipient", type: "address" },
+] as const;
+export const SEAPORT_FULFILL_ADVANCED_ORDER_ABI = [{
+  type: "function", name: "fulfillAdvancedOrder", stateMutability: "payable",
+  inputs: [
+    { name: "advancedOrder", type: "tuple", components: [
+      { name: "parameters", type: "tuple", components: [
+        { name: "offerer", type: "address" }, { name: "zone", type: "address" },
+        { name: "offer", type: "tuple[]", components: offerItem },
+        { name: "consideration", type: "tuple[]", components: considerationItem },
+        { name: "orderType", type: "uint8" }, { name: "startTime", type: "uint256" },
+        { name: "endTime", type: "uint256" }, { name: "zoneHash", type: "bytes32" },
+        { name: "salt", type: "uint256" }, { name: "conduitKey", type: "bytes32" },
+        { name: "totalOriginalConsiderationItems", type: "uint256" },
+      ] },
+      { name: "numerator", type: "uint120" }, { name: "denominator", type: "uint120" },
+      { name: "signature", type: "bytes" }, { name: "extraData", type: "bytes" },
+    ] },
+    { name: "criteriaResolvers", type: "tuple[]", components: [
+      { name: "orderIndex", type: "uint256" }, { name: "side", type: "uint8" },
+      { name: "index", type: "uint256" }, { name: "identifier", type: "uint256" },
+      { name: "criteriaProof", type: "bytes32[]" },
+    ] },
+    { name: "fulfillerConduitKey", type: "bytes32" },
+    { name: "recipient", type: "address" },
+  ],
+  outputs: [{ name: "fulfilled", type: "bool" }],
+}] as const;
+
+const bi = (v: any) => BigInt(String(v ?? 0));
+const num = (v: any) => Number(v ?? 0);
+export function encodeFulfillmentData(inputData: any): Hex {
+  if (typeof inputData === "string") {
+    if (/^0x[0-9a-fA-F]*$/.test(inputData)) return inputData as Hex;
+    throw new Error("OpenSea returned unexpected transaction data.");
+  }
+  const ao = inputData?.advancedOrder;
+  const p = ao?.parameters;
+  if (!ao || !p) throw new Error("OpenSea returned unexpected transaction data.");
+  const item = (i: any) => ({
+    itemType: num(i.itemType), token: i.token,
+    identifierOrCriteria: bi(i.identifierOrCriteria),
+    startAmount: bi(i.startAmount), endAmount: bi(i.endAmount),
+  });
+  return encodeFunctionData({
+    abi: SEAPORT_FULFILL_ADVANCED_ORDER_ABI,
+    functionName: "fulfillAdvancedOrder",
+    args: [
+      {
+        parameters: {
+          offerer: p.offerer, zone: p.zone,
+          offer: (p.offer || []).map(item),
+          consideration: (p.consideration || []).map((i: any) => ({ ...item(i), recipient: i.recipient })),
+          orderType: num(p.orderType), startTime: bi(p.startTime), endTime: bi(p.endTime),
+          zoneHash: p.zoneHash, salt: bi(p.salt), conduitKey: p.conduitKey,
+          totalOriginalConsiderationItems: bi(p.totalOriginalConsiderationItems),
+        },
+        numerator: bi(ao.numerator ?? 1), denominator: bi(ao.denominator ?? 1),
+        signature: ao.signature || "0x", extraData: ao.extraData || "0x",
+      },
+      (inputData.criteriaResolvers || []).map((r: any) => ({
+        orderIndex: bi(r.orderIndex), side: num(r.side), index: bi(r.index),
+        identifier: bi(r.identifier), criteriaProof: r.criteriaProof || [],
+      })),
+      inputData.fulfillerConduitKey,
+      inputData.recipient,
+    ],
+  } as any);
+}
+
 export const json = (v: any, status = 200) => Response.json(v, { status });
 export const err = (e: any) => json({ status: "unavailable", error: String(e?.message || e) }, e?.status === 429 ? 429 : 502);
 export const eth = (wei: string | number) => Number(BigInt(String(wei))) / 1e18;
