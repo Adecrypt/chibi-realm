@@ -11,8 +11,17 @@ async function api(path: string, init?: RequestInit) { const r = await fetch(pat
 const post = (path: string, body: any) => api(path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
 
 declare global { interface Window { ethereum?: any } }
+// ---- EIP-6963 multi-wallet discovery ----
+// The wallet the user picked in the picker; every wallet action goes through it.
+type WalletOption = { uuid: string; name: string; icon?: string; rdns?: string; provider: any };
+let activeProvider: any = null;
+const getProvider = () => activeProvider || (typeof window !== "undefined" ? window.ethereum : null);
+function requestWallets() { window.dispatchEvent(new Event("eip6963:requestProvider")); }
+
 async function ensureChain() {
-  const eth = window.ethereum; if (!eth) throw new Error("No wallet found. Install MetaMask or Rabby, or paste an address to preview.");
+  // Only called right before a transaction/signature that needs Robinhood Chain —
+  // never on connect (auto chain-switch prompts are a scam-flag trigger).
+  const eth = getProvider(); if (!eth) throw new Error("No wallet connected. Connect a wallet first, or paste an address to preview.");
   try { await eth.request({ method: "wallet_switchEthereumChain", params: [{ chainId: "0x1237" }] }); }
   catch (e: any) {
     if (e?.code === 4902) await eth.request({ method: "wallet_addEthereumChain", params: [{ chainId: "0x1237", chainName: "Robinhood Chain", nativeCurrency: { name: "Ether", symbol: "ETH", decimals: 18 }, rpcUrls: ["https://rpc.mainnet.chain.robinhood.com"], blockExplorerUrls: ["https://robinhoodchain.blockscout.com"] }] });
@@ -22,7 +31,7 @@ async function ensureChain() {
 async function sendTx(from: string, tx: { to: string; value: string; data: string }) {
   await ensureChain();
   const value = "0x" + BigInt(tx.value || "0").toString(16);
-  return window.ethereum.request({ method: "eth_sendTransaction", params: [{ from, to: tx.to, value, data: tx.data }] });
+  return getProvider().request({ method: "eth_sendTransaction", params: [{ from, to: tx.to, value, data: tx.data }] });
 }
 
 export default function Home() {
@@ -38,6 +47,20 @@ export default function Home() {
   const [hubMsg, setHubMsg] = useState("");
   const [buy, setBuy] = useState<any>(null);
   const [notice, setNotice] = useState("");
+  const [wallets, setWallets] = useState<WalletOption[]>([]);
+  const [picker, setPicker] = useState(false);
+  const [walletName, setWalletName] = useState("");
+  const [connecting, setConnecting] = useState("");
+  useEffect(() => {
+    const onAnnounce = (e: any) => {
+      const d = e.detail; if (!d?.info || !d?.provider) return;
+      setWallets((prev) => prev.some((w) => w.uuid === d.info.uuid || (d.info.rdns && w.rdns === d.info.rdns))
+        ? prev : [...prev, { uuid: d.info.uuid, name: d.info.name, icon: d.info.icon, rdns: d.info.rdns, provider: d.provider }]);
+    };
+    window.addEventListener("eip6963:announceProvider", onAnnounce);
+    requestWallets();
+    return () => window.removeEventListener("eip6963:announceProvider", onAnnounce);
+  }, []);
 
   const loadAll = useCallback(async () => {
     const [s, l, a, r, c, col] = await Promise.all([
@@ -59,14 +82,31 @@ export default function Home() {
   }, []);
   useEffect(() => { if (account) loadHub(account); }, [account, loadHub]);
 
-  async function connect() {
+  // Connect = open the picker showing every wallet found in this browser.
+  function connect() { requestWallets(); setPicker(true); }
+  async function connectWith(w: WalletOption) {
+    setConnecting(w.uuid);
     try {
-      if (!window.ethereum) { setNotice("No wallet found in this browser. Install MetaMask or Rabby, or paste an address below to preview."); return; }
-      const accs = await window.ethereum.request({ method: "eth_requestAccounts" });
-      await ensureChain().catch(() => {});
+      // ONLY eth_requestAccounts here. No chain switch/add on connect —
+      // that happens later, only if a transaction needs Robinhood Chain.
+      const accs = await w.provider.request({ method: "eth_requestAccounts" });
+      if (!accs?.[0]) throw new Error("No account returned by wallet.");
+      activeProvider = w.provider;
+      setWalletName(w.name);
       setAccount(accs[0]);
+      setPicker(false);
+      w.provider.on?.("accountsChanged", (a: string[]) => {
+        if (a?.[0]) setAccount(a[0]);
+        else { activeProvider = null; setAccount(null); setHub(null); setWalletName(""); }
+      });
     } catch (e: any) { setNotice(e?.message || "Connection rejected."); }
+    finally { setConnecting(""); }
   }
+  function disconnect() { activeProvider = null; setAccount(null); setHub(null); setWalletName(""); }
+  // Fallback for browsers/wallets without EIP-6963 announcements.
+  const walletOptions: WalletOption[] = wallets.length > 0 ? wallets
+    : (typeof window !== "undefined" && window.ethereum
+      ? [{ uuid: "injected", name: "Browser wallet", provider: window.ethereum }] : []);
   const viewing = account || (hub?.address as string | undefined);
   const floor = stats?.floor ?? listings[0]?.price ?? null;
 
@@ -78,7 +118,7 @@ export default function Home() {
         <a href="#hub">My Realm</a><a href="#census">Census</a><a href="#activity">Activity</a>
         <a href="#gallery">Gallery</a><a href="#card">Realm Card</a><a href="#faq">FAQ</a>
         <a className="x-circle" href="https://x.com/chibirealm" target="_blank" rel="noreferrer" aria-label="Chibi Realm on X">𝕏</a>
-        {account ? <button className="btn ghost" onClick={() => { setAccount(null); setHub(null); }}>{short(account)} · Disconnect</button>
+        {account ? <button className="btn ghost" onClick={disconnect}>{walletName ? `${walletName} · ` : ""}{short(account)} · Disconnect</button>
           : <button className="btn pink" onClick={connect}>👛 Connect</button>}
         <a className="btn" href={OS} target="_blank" rel="noreferrer">Buy on OpenSea</a>
       </div></nav>
@@ -244,6 +284,7 @@ export default function Home() {
       </div>
 
       <div className="sticky-buy"><span><b>{floor ? `${fmt(floor, 7)} ETH` : "—"}</b> floor</span><a className="btn" href="#floor">Buy a Chibi</a></div>
+      {picker && <WalletPicker wallets={walletOptions} connecting={connecting} onPick={connectWith} close={() => setPicker(false)} />}
       {buy && <BuyModal listing={buy} account={account} connect={connect} close={() => setBuy(null)} done={() => { loadAll(); if (viewing) loadHub(viewing); }} />}
     </>
   );
@@ -511,7 +552,7 @@ function Hub({ hub, account, floor, onBuy, reload }: any) {
       if (p.approvalTx) { setMsg("Approve the marketplace in your wallet first…"); await sendTx(account, p.approvalTx); }
       await ensureChain();
       const { signTypedData } = await import("viem/actions").catch(() => ({} as any));
-      const signature = await window.ethereum.request({ method: "eth_signTypedData_v4", params: [account, JSON.stringify(seaportTypedData(p.protocolAddress, p.parameters))] });
+      const signature = await getProvider().request({ method: "eth_signTypedData_v4", params: [account, JSON.stringify(seaportTypedData(p.protocolAddress, p.parameters))] });
       const s = await post("/api/submit-listing", { parameters: p.parameters, signature, protocolAddress: p.protocolAddress });
       setMsg(s.status === "ready" ? `Listed #${token.id} at ${p.price} ETH 🎉` : (s.error || "Listing submission failed."));
       reload();
@@ -636,7 +677,8 @@ function HoldersChat({ hub, account, connect }: any) {
     const c = await post("/api/holders-chat", { action: "challenge", address: account });
     if (c.status !== "ready") { setMsg(c.error || "Could not start verification."); return; }
     try {
-      const signature = await window.ethereum.request({ method: "personal_sign", params: [c.message, account] });
+      // personal_sign only — no chain switch for holders-chat verification.
+      const signature = await getProvider().request({ method: "personal_sign", params: [c.message, account] });
       const v = await post("/api/holders-chat", { action: "verify", nonce: c.nonce, signature });
       if (v.status === "ready") { setJoin(v.joinUrl); setMsg(`Verified holder (${v.count} Chibi${v.count > 1 ? "s" : ""}) 🎉`); }
       else if (v.status === "not-holder") setMsg("This wallet holds no Chibis yet — grab one from the floor to join.");
@@ -679,5 +721,42 @@ function BuyModal({ listing, account, connect, close, done }: any) {
         <a className="btn ghost" href={itemUrl(listing.tokenId)} target="_blank" rel="noreferrer">Buy on OpenSea instead ↗</a>
         <button className="btn ghost" onClick={close}>Close</button>
       </div>
+    </div></div>;
+}
+
+function WalletPicker({ wallets, connecting, onPick, close }: any) {
+  const boxRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    boxRef.current?.querySelector<HTMLElement>("button")?.focus();
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") close(); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [close]);
+  return <div className="modal" role="dialog" aria-modal="true" aria-label="Choose a wallet" onClick={close}>
+    <div className="box wallet-picker" ref={boxRef} onClick={(e) => e.stopPropagation()}>
+      <div className="row" style={{ justifyContent: "space-between" }}>
+        <h3 style={{ margin: 0 }}>👛 Connect a wallet</h3>
+        <button className="btn ghost" onClick={close} aria-label="Close wallet picker">✕</button>
+      </div>
+      <p className="muted">Choose any wallet installed in this browser. Connecting only shares your public address — it never asks for your seed phrase and cannot move funds.</p>
+      {wallets.length > 0 ? <div className="wallet-list">
+        {wallets.map((w: WalletOption) => (
+          <button key={w.uuid} className="wallet-option" disabled={!!connecting} onClick={() => onPick(w)}>
+            {w.icon ? <img src={w.icon} alt="" /> : <span className="wallet-fallback" aria-hidden="true">👛</span>}
+            <span>{w.name}</span>
+            {connecting === w.uuid && <span className="muted">Connecting… check your wallet</span>}
+          </button>))}
+      </div> : <div>
+        <p>No wallet found in this browser yet.</p>
+        <p className="muted">Install one of these, then come back and tap Connect:</p>
+        <div className="row">
+          <a className="btn ghost" href="https://metamask.io/download/" target="_blank" rel="noreferrer">MetaMask ↗</a>
+          <a className="btn ghost" href="https://rabby.io/" target="_blank" rel="noreferrer">Rabby ↗</a>
+          <a className="btn ghost" href="https://zerion.io/download" target="_blank" rel="noreferrer">Zerion ↗</a>
+          <a className="btn ghost" href="https://phantom.app/download" target="_blank" rel="noreferrer">Phantom ↗</a>
+          <a className="btn ghost" href="https://www.coinbase.com/wallet/downloads" target="_blank" rel="noreferrer">Coinbase Wallet ↗</a>
+        </div>
+        <p className="muted">No wallet handy? Close this and paste any address in My Realm for a read-only preview.</p>
+      </div>}
     </div></div>;
 }
