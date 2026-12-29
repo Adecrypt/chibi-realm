@@ -43,13 +43,14 @@ export async function GET(req: Request) {
   try {
     const count = address ? (await holdingsOf(address)).length : 0;
     if (count < 3) return json({ status: "locked", count, needed: 3 });
-    const [featured, upcomingRaw, recentRaw] = await Promise.all([
+    // NOTE: recently_minted is deliberately NOT fetched — it returns drops
+    // that already minted, which polluted both sections (Ademola flagged
+    // minted-out projects showing as minting/upcoming, 2026-12-30).
+    const [featured, upcomingRaw] = await Promise.all([
       fetchType("featured").catch(() => []),
       fetchType("upcoming").catch(() => []),
-      // recently_minted can surface drops still minting that featured misses;
-      // the live/future filters below decide which section each lands in.
-      fetchType("recently_minted").catch(() => []),
     ]);
+    const recentRaw: any[] = [];
     const seen = new Map<string, any>();
     for (const d of [...featured, ...upcomingRaw, ...recentRaw]) {
       const slug = d.collection_slug || d.slug; if (!slug) continue;
@@ -80,12 +81,17 @@ export async function GET(req: Request) {
       } catch {}
     }));
     const now = Date.now();
-    const live = (d: any) => d.isMinting || (d.stages || []).some((s: any) =>
-      s.start && Date.parse(s.start) <= now && (!s.end || Date.parse(s.end) > now));
+    // Strict classification by real stage windows + OpenSea is_minting:
+    // minting-now needs is_minting AND a stage live right now AND supply
+    // not exhausted; upcoming needs a stage starting in the future.
+    // Drops with no stage data are excluded from both (can't verify).
+    const stageLive = (s: any) => s.start && Date.parse(s.start) <= now && (!s.end || Date.parse(s.end) > now);
+    const live = (d: any) => d.isMinting && (d.stages || []).some(stageLive) &&
+      !(d.maxSupply && d.totalSupply >= d.maxSupply);
     const future = (d: any) => (d.stages || []).some((s: any) => s.start && Date.parse(s.start) > now);
     const mintingNow = drops.filter(live).sort((a, b) =>
       (a.chain === "robinhood" ? 0 : 1) - (b.chain === "robinhood" ? 0 : 1));
-    const upcoming = drops.filter((d) => !live(d) && (future(d) || !d.stages.length))
+    const upcoming = drops.filter((d) => !live(d) && future(d) && !(d.stages || []).some(stageLive))
       .sort((a, b) => Date.parse(a.nextStage?.start || a.stages?.[0]?.start || "2999-01-01") -
                       Date.parse(b.nextStage?.start || b.stages?.[0]?.start || "2999-01-01"));
     // Fresh collections: OpenSea's drops calendar is curated and often sparse
