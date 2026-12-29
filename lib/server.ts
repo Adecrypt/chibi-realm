@@ -75,7 +75,7 @@ export async function holdingsOf(address: string): Promise<number[]> {
 }
 
 // ---- census (all tokens, traits, rarity) ----
-export type CensusToken = { id: number; name: string; image: string | null; traits: { type: string; value: string }[]; score: number; rank: number };
+export type CensusToken = { id: number; name: string; description: string | null; image: string | null; traits: { type: string; value: string }[]; score: number; rank: number };
 export async function census(): Promise<{ tokens: CensusToken[]; traitCounts: Record<string, Record<string, number>> }> {
   return cached("census", 3600e3, async () => {
     const raw: any[] = []; let next: string | null = null;
@@ -87,7 +87,7 @@ export async function census(): Promise<{ tokens: CensusToken[]; traitCounts: Re
     const tokens: CensusToken[] = raw.map((n: any) => {
       const traits = (n.traits || []).map((t: any) => ({ type: String(t.trait_type), value: String(t.value) }));
       traits.forEach((t: any) => { traitCounts[t.type] ??= {}; traitCounts[t.type][t.value] = (traitCounts[t.type][t.value] || 0) + 1; });
-      return { id: Number(n.identifier), name: n.name || `Chibi Realm #${n.identifier}`, image: n.image_url || null, traits, score: 0, rank: 0 };
+      return { id: Number(n.identifier), name: n.name || `Chibi Realm #${n.identifier}`, description: n.description || null, image: n.image_url || null, traits, score: 0, rank: 0 };
     }).filter((t) => t.id >= 1 && t.id <= SUPPLY);
     const total = tokens.length || SUPPLY;
     tokens.forEach((t) => { t.score = Math.round(t.traits.reduce((s, tr) => s + total / (traitCounts[tr.type][tr.value] || total), 0) * 100) / 100; });

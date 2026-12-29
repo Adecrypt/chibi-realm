@@ -9,6 +9,6 @@ export async function GET(_: Request, { params }: { params: Promise<{ id: string
     if (t) return json({ status: "ready", token: t });
     const j = await os(`/chain/${CHAIN_NAME}/contract/${CONTRACT}/nfts/${n}`, {}, 3600);
     const nft = j.nft || j;
-    return json({ status: "ready", token: { id: n, name: nft.name || `Chibi Realm #${n}`, image: nft.image_url || null, traits: (nft.traits || []).map((x: any) => ({ type: String(x.trait_type), value: String(x.value) })), score: null, rank: null } });
+    return json({ status: "ready", token: { id: n, name: nft.name || `Chibi Realm #${n}`, description: nft.description || null, image: nft.image_url || null, traits: (nft.traits || []).map((x: any) => ({ type: String(x.trait_type), value: String(x.value) })), score: null, rank: null } });
   } catch (e) { return err(e); }
 }

@@ -73,16 +73,17 @@ export default function Home() {
   return (
     <>
       <nav><div className="in">
-        <span className="brand">🏰 Chibi Realm</span>
-        <a href="#floor">Shop the floor</a><a href="#card">Realm Card</a><a href="#census">Census</a>
-        <a href="#hub">My Realm</a><a href="#drops">Drops</a><a href="#activity">Activity</a>
+        <a className="brand" href="#top">{stats?.image ? <img className="brand-logo" src={stats.image} alt="" /> : "🏰"} Chibi Realm</a>
         <span style={{ flex: 1 }} />
+        <a href="#hub">My Realm</a><a href="#census">Census</a><a href="#activity">Activity</a>
+        <a href="#gallery">Gallery</a><a href="#card">Realm Card</a><a href="#faq">FAQ</a>
+        <a className="x-circle" href="https://x.com/chibirealm" target="_blank" rel="noreferrer" aria-label="Chibi Realm on X">𝕏</a>
         {account ? <button className="btn ghost" onClick={() => { setAccount(null); setHub(null); }}>{short(account)} · Disconnect</button>
-          : <button className="btn alt" onClick={connect}>Connect wallet</button>}
-        <a className="btn" href={OS} target="_blank" rel="noreferrer">Buy on OpenSea ↗</a>
+          : <button className="btn pink" onClick={connect}>👛 Connect</button>}
+        <a className="btn" href={OS} target="_blank" rel="noreferrer">Buy on OpenSea</a>
       </div></nav>
 
-      <div className="wrap">
+      <div className="wrap" id="top">
         <header className="hero" style={stats?.banner ? { backgroundImage: `linear-gradient(rgba(27,15,51,.72),rgba(76,29,149,.82)),url(${stats.banner})`, backgroundSize: "cover", backgroundPosition: "center" } : undefined}>
           <span className="pill">● Mint ended — secondary market only</span>
           <h1>1,111 tiny chibis.<br />One big <span className="hl">realm.</span></h1>
@@ -156,7 +157,7 @@ export default function Home() {
               </div>))}</div>}
         </section>
 
-        <section>
+        <section id="royalty">
           <h2>👑 Royalty board</h2>
           <p className="sub">Top holders, read directly on-chain.{royalty ? ` ${royalty.totalHolders} holders in total.` : ""}</p>
           {royalty ? <table><thead><tr><th>#</th><th>Wallet</th><th>Chibis</th><th>Tier</th></tr></thead>
@@ -164,21 +165,81 @@ export default function Home() {
             : <p className="muted">Loading holders from chain…</p>}
         </section>
 
-        <section>
-          <h2>❓ FAQ</h2>
-          <p><b>How do I buy?</b> Connect a wallet with ETH on Robinhood Chain and use “Buy here”, or buy on OpenSea. The mint has ended — secondary market only.</p>
-          <p><b>What do holders get?</b> A My Realm hub with your Chibis, tier, offers and listing tools; holders-chat access at 1+ Chibi; and the Upcoming Drops explorer at 3+ Chibis. No promises beyond what's on this page.</p>
-          <p><b>Is signing safe?</b> Verification signatures are free messages — no gas, no approval, they cannot move funds. Purchases/listings always show the exact token and price before you sign.</p>
+        <section id="energy">
+          <h2 className="big-h">Small supply. Big realm energy.</h2>
+          <p className="sub big-sub">No roadmap promises, no hype maths — just the numbers and the art.</p>
+          <div className="info-grid">
+            <div className="info-card"><div className="info-emoji">🔒</div>
+              <h3>The mint is closed</h3>
+              <p>All 1,111 pieces already exist on Robinhood Chain. No new supply is coming to dilute the realm — secondary is the only door in.</p></div>
+            <div className="info-card"><div className="info-emoji">💎</div>
+              <h3>A real holder community</h3>
+              <p>{stats?.owners ?? "889"} unique owners already call the realm home. Connect your wallet in the hub to see your tier and what you're eligible for next.</p></div>
+            <div className="info-card"><div className="info-emoji">🎨</div>
+              <h3>PFP-ready art</h3>
+              <p>Bold flat colour, sleepy expressions, ridiculous outfits. A Chibi Realm piece reads instantly as a profile picture — recognisable at any size.</p></div>
+          </div>
+
+          <h2 className="big-h" style={{ marginTop: 56 }}>Yours in three steps</h2>
+          <p className="sub big-sub">New to Robinhood Chain? It's quicker than it sounds.</p>
+          <div className="info-grid">
+            <div className="info-card"><div className="step-num">1</div>
+              <h3>Get ETH on Robinhood Chain</h3>
+              <p>Set up a wallet that supports Robinhood Chain and fund it with a little ETH — the floor is currently {floor ? fmt(floor, 7) : "0.0004786"} ETH.</p></div>
+            <div className="info-card"><div className="step-num">2</div>
+              <h3>Connect &amp; shop the floor</h3>
+              <p>Connect your wallet in the My Realm hub and buy the cheapest listed Chibis right on this site — the exact order and price are re-checked with OpenSea before your wallet signs — or head to the official collection on OpenSea. Always double-check you're on the real collection page before buying there.</p></div>
+            <div className="info-card"><div className="step-num">3</div>
+              <h3>Pick your chibi — hold 3+ to unlock drops</h3>
+              <p>Find the face that speaks to you and make it yours. Holding 3+ Chibis unlocks the Upcoming Drops explorer: other collections launching on OpenSea, stage countdowns, and whether your wallet is eligible for each stage. Holders can also accept offers and list Chibis for sale right in the hub. Then make your Realm Card and come say hi on X.</p></div>
+          </div>
+          <div style={{ textAlign: "center", marginTop: 28 }}>
+            <a className="btn big-btn" href={OS} target="_blank" rel="noreferrer">Start on OpenSea →</a>
+          </div>
         </section>
 
-        <footer className="muted" style={{ textAlign: "center", marginTop: 60 }}>
-          <h2 style={{ color: "#f5efff" }}>Your chibi is waiting in the realm.</h2>
-          <div className="row" style={{ justifyContent: "center" }}>
-            <a className="btn" href="#floor">Shop the floor</a>
-            <a className="btn ghost" href={OS} target="_blank" rel="noreferrer">OpenSea ↗</a>
-            <a className="btn ghost" href="https://x.com/chibirealm" target="_blank" rel="noreferrer">𝕏 @chibirealm</a>
+        <section id="faq">
+          <h2 className="big-h">FAQ</h2>
+          <div className="faq-list">
+            <details><summary>What does one cost?</summary>
+              <p>The floor is currently {floor ? fmt(floor, 7) : "—"} ETH{floor ? "" : " (loading live from OpenSea)"}. Prices move with the secondary market — the mint has ended, so every Chibi is bought from another holder, here or on OpenSea.</p></details>
+            <details><summary>How does the Realm Card work?</summary>
+              <p>Enter any token number from 1 to 1,111 and we'll pull its real artwork and traits straight from the collection, then turn it into a shareable Realm Card — realm, class and all. Download it, post it, flex it. Realm &amp; class are assigned by the Realm Card from the chibi's traits — a site feature, not an on-chain trait.</p></details>
+            <details><summary>What is the Realm Census and how is rarity worked out?</summary>
+              <p>The Census indexes all 1,111 Chibis with their real traits. Rarity is scored from trait frequency across the whole collection — the rarer your combination, the higher your rank. There are five One-of-One pieces, and they top the rarest shelf.</p></details>
+            <details><summary>What is the Chibi of the Day?</summary>
+              <p>One featured Chibi, the same for every visitor, rotating at UTC midnight — with its real artwork, traits, rarity rank and listing price if it's for sale.</p></details>
+            <details><summary>Where do realm activity and the royalty board come from?</summary>
+              <p>Activity is real recent sales, listings and offers from OpenSea. The royalty board reads holders directly on-chain — no estimates, no invented numbers.</p></details>
+            <details><summary>Is signing safe?</summary>
+              <p>Verification signatures are free messages — no gas, no approval, they cannot move funds. Purchases, offer acceptances and listings always show the exact token and price before you sign. This site will never ask for your seed phrase.</p></details>
+            <details><summary>Where do I follow updates?</summary>
+              <p>On X at <a href="https://x.com/chibirealm" target="_blank" rel="noreferrer">@chibirealm</a> — and holders can verify their wallet here to request access to the holders chat.</p></details>
           </div>
-          <p>Contract {CONTRACT} · Robinhood Chain (4663)</p>
+        </section>
+
+        <section className="final-cta">
+          <h2>Your chibi is waiting in the realm.</h2>
+          <p>Join {stats?.owners ?? "889"} owners, connect your wallet to meet your Chibis, and make your Realm Card for the timeline.</p>
+          <div className="row" style={{ justifyContent: "center" }}>
+            <a className="btn big-btn" href={OS} target="_blank" rel="noreferrer">🛒 Buy on OpenSea</a>
+            <a className="btn white big-btn" href="#hub">👛 Open My Realm</a>
+            <a className="btn ghost big-btn" href="https://x.com/chibirealm" target="_blank" rel="noreferrer">𝕏 Follow @chibirealm</a>
+          </div>
+        </section>
+
+        <footer className="site-footer">
+          <div className="footer-links">
+            <b>Chibi Realm</b>
+            <a href="#hub">My Realm</a><a href="#holders-chat">Holders Chat</a><a href="#chibi-of-the-day">Chibi of the Day</a>
+            <a href="#activity">Activity</a><a href="#census">Census</a><a href="#royalty">Royalty Board</a>
+            <a href="#gallery">Gallery</a><a href="#card">Realm Card</a><a href="#energy">How to collect</a>
+            <a href="#faq">FAQ</a>
+            <a href="https://x.com/chibirealm" target="_blank" rel="noreferrer">𝕏 @chibirealm</a>
+            <a href={OS} target="_blank" rel="noreferrer">OpenSea</a>
+          </div>
+          <p className="muted">Stats refresh from OpenSea every 15 minutes. Not financial advice — collect art you love.</p>
+          <p className="muted">Contract {CONTRACT} · Robinhood Chain (4663)</p>
         </footer>
       </div>
 
@@ -207,7 +268,7 @@ function ChibiOfDay({ census, listings, onBuy }: any) {
   const t = census?.tokens?.find((x: any) => x.id === id);
   const listing = listings.find((l: any) => l.tokenId === id);
   const next = new Date(); next.setUTCHours(24, 0, 0, 0);
-  return <section><h2>🌟 Chibi of the Day</h2>
+  return <section id="chibi-of-the-day"><h2>🌟 Chibi of the Day</h2>
     <p className="sub">Same pick for everyone, rotates at UTC midnight ({next.toLocaleTimeString()} your time).</p>
     <div className="card" style={{ maxWidth: 420 }}>
       {t?.image ? <img src={t.image} alt={`Chibi Realm #${id}`} /> : <div style={{ aspectRatio: "1", display: "grid", placeItems: "center", fontSize: 64 }}>🐣</div>}
@@ -222,65 +283,173 @@ function ChibiOfDay({ census, listings, onBuy }: any) {
     </div></section>;
 }
 
+const traitOf = (token: any, type: string) => token?.traits?.find((t: any) => t.type.toLowerCase() === type.toLowerCase())?.value;
+function realmOf(token: any) {
+  const bg = String(traitOf(token, "Background") || "").toLowerCase();
+  const map: [RegExp, string][] = [
+    [/gold/, "Gilded Realm"], [/purple|violet|lavender/, "Violet Realm"], [/pink|rose|blossom/, "Blossom Realm"],
+    [/blue|azure|sky|ocean/, "Azure Realm"], [/green|mint|jade/, "Verdant Realm"], [/red|crimson|ruby/, "Ember Realm"],
+    [/black|midnight|dark/, "Midnight Realm"], [/white|pearl|cream/, "Pearl Realm"], [/orange|amber|peach/, "Amber Realm"],
+    [/yellow|solar|lemon/, "Solar Realm"], [/grey|gray|silver/, "Silver Realm"], [/brown|tan|beige/, "Dune Realm"],
+  ];
+  for (const [re, name] of map) if (re.test(bg)) return name;
+  const raw = traitOf(token, "Background");
+  return raw ? `${raw} Realm` : "Dream Realm";
+}
+function classOf(token: any) {
+  const outfit = String(traitOf(token, "Outfit") || "").toLowerCase();
+  const map: [RegExp, string][] = [
+    [/hoodie|street|skater/, "Street Chibi"], [/suit|tux|blazer/, "Boss Chibi"], [/dress|gown|princess/, "Royal Chibi"],
+    [/armor|armour|knight/, "Knight Chibi"], [/kimono|ronin|samurai/, "Ronin Chibi"], [/pajama|pyjama|sleep/, "Sleepy Chibi"],
+    [/uniform|school/, "Scholar Chibi"], [/jacket|leather|biker/, "Rebel Chibi"], [/sweater|knit|cosy|cozy/, "Cosy Chibi"],
+    [/shirt|tee/, "Chill Chibi"], [/robe|wizard|mage/, "Mystic Chibi"], [/sport|jersey|track/, "Sporty Chibi"],
+  ];
+  for (const [re, name] of map) if (re.test(outfit)) return name;
+  const raw = traitOf(token, "Outfit");
+  return raw ? `${raw} Chibi` : "Realm Chibi";
+}
+const cardPills = (token: any): string[] => {
+  const wanted = ["Outfit", "Head", "Hair", "Background"];
+  const pills = wanted.map((type) => { const v = traitOf(token, type); return v ? `${type}: ${v}` : null; }).filter(Boolean) as string[];
+  return pills.length ? pills : (token?.traits || []).slice(0, 4).map((t: any) => `${t.type}: ${t.value}`);
+};
+
 function RealmCard({ census }: any) {
   const [id, setId] = useState("458"); const [token, setToken] = useState<any>(null); const [msg, setMsg] = useState("");
+  const [copied, setCopied] = useState(false);
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  async function load(n: number) {
+  const load = useCallback(async (n: number) => {
     if (!Number.isInteger(n) || n < 1 || n > 1111) { setMsg("Enter a token number between 1 and 1,111."); return; }
     setMsg("Fetching real artwork & traits…");
     const t = census?.tokens?.find((x: any) => x.id === n);
-    const data = t || (await api(`/api/token/${n}`)).token;
+    const data = t?.description ? t : ((await api(`/api/token/${n}`)).token || t);
     if (!data) { setMsg(`Couldn't load Chibi Realm #${n}. Try again.`); return; }
     setToken(data); setMsg("");
-  }
-  useEffect(() => { if (!token || !canvasRef.current) return; drawCard(canvasRef.current, token); }, [token]);
-  const realm = token?.traits?.find((t: any) => /type|realm/i.test(t.type))?.value || "Realm";
-  const shareText = token ? `Meet my Chibi Realm #${token.id} 🏰 Realm Card made on the official site. @chibirealm ${OS}` : "";
-  return <section id="card"><h2>🪪 Realm Card generator</h2>
-    <p className="sub">Enter any token #1–1,111 and get a downloadable card from its real artwork and traits. Realm/class is a website label, not an on-chain trait.</p>
-    <div className="row">
-      <input aria-label="Token number" inputMode="numeric" value={id} onChange={(e) => setId(e.target.value)} style={{ width: 130 }} />
-      <button className="btn" onClick={() => load(Number(id))}>Make my card</button>
-      <button className="btn alt" onClick={() => { const n = 1 + Math.floor(Math.random() * 1111); setId(String(n)); load(n); }}>🎲 Random Chibi</button>
-      {[458, 163, 1, 1111].map((n) => <button key={n} className="btn ghost" onClick={() => { setId(String(n)); load(n); }}>#{n}</button>)}
-    </div>
-    {msg && <p className="muted">{msg}</p>}
-    {token && <div className="row" style={{ alignItems: "flex-start", marginTop: 16 }}>
-      <canvas ref={canvasRef} width={1080} height={1350} className="card-canvas" aria-label={`Realm Card for token ${token.id}`} />
+  }, [census]);
+  useEffect(() => { load(458); }, [load]);
+  useEffect(() => { if (token && canvasRef.current) drawCard(canvasRef.current, token); }, [token]);
+  const realm = token ? realmOf(token) : ""; const klass = token ? classOf(token) : "";
+  const type = token ? String(traitOf(token, "Type") || "Realm") : "Realm";
+  const shareText = token ? `Meet my Chibi Realm #${token.id} 🏰 ${realm} · ${klass}. Realm Card made on the official site. @chibirealm ${OS}` : "";
+  return <section id="card" className="realm-section">
+    <span className="new-pill">🪪 New · Realm Card generator</span>
+    <h2 className="big-h">Your chibi. Your Realm Card.</h2>
+    <p className="sub big-sub" style={{ maxWidth: 760 }}>Enter any token number from 1 to 1,111 and we'll pull its real artwork and traits straight from the collection, then turn it into a shareable Realm Card — realm, class and all. Download it, post it, flex it.</p>
+    <div className="card-layout">
       <div>
-        <h3>Chibi Realm #{token.id} · {realm}</h3>
-        <div>{token.traits.map((t: any) => <span className="tag" key={t.type}>{t.type}: {t.value}</span>)}</div>
-        {token.rank && <p className="muted">Rarity rank #{token.rank} · score {token.score}</p>}
-        <div className="row" style={{ marginTop: 10 }}>
-          <button className="btn" onClick={() => { const a = document.createElement("a"); a.download = `chibi-realm-${token.id}-card.png`; a.href = canvasRef.current!.toDataURL("image/png"); a.click(); }}>Download PNG</button>
-          <a className="btn alt" target="_blank" rel="noreferrer" href={`https://x.com/intent/post?text=${encodeURIComponent(shareText)}`}>Share on 𝕏</a>
-          <button className="btn ghost" onClick={() => navigator.clipboard?.writeText(shareText)}>Copy post</button>
-          <a className="btn ghost" href={itemUrl(token.id)} target="_blank" rel="noreferrer">View / buy on OpenSea ↗</a>
+        <label className="field-label" htmlFor="realm-token">Chibi token number (1–1,111)</label>
+        <div className="row">
+          <input id="realm-token" className="token-input" inputMode="numeric" value={id}
+            onChange={(e) => setId(e.target.value)}
+            onKeyDown={(e) => { if (e.key === "Enter") load(Number(id)); }} />
+          <button className="btn big-btn" onClick={() => load(Number(id))}>Make my card ✨</button>
         </div>
+        <div className="row" style={{ marginTop: 14 }}>
+          <b>Try:</b>
+          {[164, 161, 116].map((n) => <button key={n} className="btn ghost pill-btn" onClick={() => { setId(String(n)); load(n); }}>#{n}</button>)}
+          <button className="btn ghost pill-btn" onClick={() => { const n = 1 + Math.floor(Math.random() * 1111); setId(String(n)); load(n); }}>🎲 Random chibi</button>
+        </div>
+        {msg && <p className="muted" role="status">{msg}</p>}
+        {token && <>
+          <h3 className="token-name">Chibi Realm #{token.id}</h3>
+          <div className="realm-class">{realm} · {klass}</div>
+          {token.description && <p className="token-desc">{token.description}</p>}
+          <div className="trait-chips">
+            {token.traits.map((t: any) => (
+              <span className="trait-chip" key={t.type}><small>{t.type.toUpperCase()}</small><b>{t.value}</b></span>
+            ))}
+          </div>
+          <p className="disclaimer">Realm &amp; class are assigned by the Realm Card from this chibi's traits — a site feature, not an on-chain trait. Artwork and trait chips are the token's real metadata.</p>
+          <div className="row">
+            <button className="btn big-btn" onClick={() => { const a = document.createElement("a"); a.download = `chibi-realm-${token.id}-card.png`; a.href = canvasRef.current!.toDataURL("image/png"); a.click(); }}>⬇ Download PNG</button>
+            <a className="btn ghost big-btn" target="_blank" rel="noreferrer" href={`https://x.com/intent/post?text=${encodeURIComponent(shareText)}`}>𝕏 Share on X</a>
+            <button className="btn ghost big-btn" onClick={() => { navigator.clipboard?.writeText(shareText); setCopied(true); setTimeout(() => setCopied(false), 2000); }}>{copied ? "Copied ✓" : "Copy post text"}</button>
+          </div>
+          <div className="row" style={{ marginTop: 12 }}>
+            <a className="btn ghost big-btn" href={itemUrl(token.id)} target="_blank" rel="noreferrer">View this chibi on OpenSea ↗</a>
+          </div>
+          <div className="row" style={{ marginTop: 12 }}>
+            <a className="btn pink big-btn" href={OS} target="_blank" rel="noreferrer">Don't own one? Buy on OpenSea</a>
+          </div>
+        </>}
       </div>
-    </div>}
+      <div>
+        {token ? (
+          <div className="gold-card" aria-label={`Realm Card preview for token ${token.id}`}>
+            <div className="gold-top"><span>CHIBI REALM · REALM CARD</span><span className="gold-badge">★ {type.toUpperCase()}</span></div>
+            <div className="gold-name">Chibi Realm #{token.id}</div>
+            <div className="gold-realm">{realm} · {klass}</div>
+            <div className="gold-art">
+              {token.image ? <img src={token.image} alt={`Chibi Realm #${token.id}`} /> : <div className="gold-art-empty">🐣</div>}
+              <span className="gold-pill">#{token.id} of 1,111 · Robinhood Chain</span>
+            </div>
+            <div className="gold-pills">{cardPills(token).map((p) => <span key={p}>{p}</span>)}</div>
+            <div className="gold-footer">@chibirealm · opensea.io/collection/chibi-realm-</div>
+          </div>
+        ) : <div className="gold-card gold-loading">Making your card…</div>}
+        <canvas ref={canvasRef} width={1080} height={1350} style={{ display: "none" }} aria-hidden="true" />
+      </div>
+    </div>
   </section>;
 }
 function drawCard(cv: HTMLCanvasElement, token: any) {
   const ctx = cv.getContext("2d")!; const W = 1080, H = 1350;
-  const g = ctx.createLinearGradient(0, 0, W, H); g.addColorStop(0, "#4c1d95"); g.addColorStop(0.6, "#7c3aed"); g.addColorStop(1, "#db2777");
-  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
-  ctx.fillStyle = "#ffd166"; ctx.font = "900 64px system-ui"; ctx.textAlign = "center";
-  ctx.fillText("🏰 CHIBI REALM", W / 2, 110);
+  const realm = realmOf(token), klass = classOf(token);
+  const type = String(traitOf(token, "Type") || "Realm").toUpperCase();
+  const rr = (x: number, y: number, w: number, h: number, r: number) => { ctx.beginPath(); (ctx as any).roundRect(x, y, w, h, r); };
+  // gold gradient card, matching the on-page preview
+  const g = ctx.createLinearGradient(0, 0, W, H);
+  g.addColorStop(0, "#8a5a12"); g.addColorStop(0.35, "#c98a1b"); g.addColorStop(0.7, "#a86e0e"); g.addColorStop(1, "#7a4d08");
+  rr(8, 8, W - 16, H - 16, 56); ctx.fillStyle = g; ctx.fill();
+  ctx.lineWidth = 6; ctx.strokeStyle = "#ffd166"; ctx.stroke();
+  rr(34, 34, W - 68, H - 68, 42); ctx.lineWidth = 3; ctx.strokeStyle = "rgba(255,209,102,.65)"; ctx.stroke();
+  ctx.textAlign = "left"; ctx.fillStyle = "#fff7e0";
+  ctx.font = "800 30px system-ui"; ctx.fillText("CHIBI REALM · REALM CARD", 72, 104);
+  // ★ TYPE badge
+  ctx.font = "900 28px system-ui";
+  const badge = `★ ${type}`; const bw = ctx.measureText(badge).width + 44;
+  rr(W - 72 - bw, 64, bw, 52, 26); ctx.fillStyle = "#ffd166"; ctx.fill();
+  ctx.fillStyle = "#4a2c04"; ctx.textAlign = "center"; ctx.fillText(badge, W - 72 - bw / 2, 100);
+  ctx.textAlign = "left"; ctx.fillStyle = "#ffffff";
+  ctx.font = "950 76px system-ui"; ctx.fillText(`Chibi Realm #${token.id}`, 72, 196);
+  ctx.font = "800 40px system-ui"; ctx.fillStyle = "#ffd166"; ctx.fillText(`${realm} · ${klass}`, 72, 252);
   const finish = () => {
-    ctx.fillStyle = "#fff"; ctx.font = "950 84px system-ui"; ctx.fillText(`#${token.id}`, W / 2, 1090);
-    ctx.font = "700 40px system-ui"; ctx.fillStyle = "#e9d5ff";
-    const lines = (token.traits || []).slice(0, 4).map((t: any) => `${t.type}: ${t.value}`);
-    lines.forEach((l: string, i: number) => ctx.fillText(l, W / 2, 1150 + i * 48));
-    ctx.font = "800 34px system-ui"; ctx.fillStyle = "#ffd166"; ctx.fillText("@chibirealm · Robinhood Chain", W / 2, 1320);
+    // trait pills
+    ctx.font = "700 30px system-ui";
+    let x = 72, y = 1130;
+    for (const p of cardPills(token)) {
+      const w = ctx.measureText(p).width + 40;
+      if (x + w > W - 72) { x = 72; y += 64; }
+      rr(x, y - 38, w, 52, 26); ctx.fillStyle = "rgba(255,255,255,.16)"; ctx.fill();
+      ctx.lineWidth = 2; ctx.strokeStyle = "rgba(255,209,102,.8)"; ctx.stroke();
+      ctx.fillStyle = "#fff7e0"; ctx.textAlign = "left"; ctx.fillText(p, x + 20, y);
+      x += w + 14;
+    }
+    ctx.textAlign = "center"; ctx.font = "700 31px system-ui"; ctx.fillStyle = "#ffe9b8";
+    ctx.fillText("@chibirealm · opensea.io/collection/chibi-realm-", W / 2, 1306);
+  };
+  const artBox = () => {
+    // pill over artwork
+    ctx.font = "800 30px system-ui";
+    const pill = `#${token.id} of 1,111 · Robinhood Chain`;
+    const pw = ctx.measureText(pill).width + 44;
+    rr(104, 1006, pw, 54, 27); ctx.fillStyle = "rgba(27,15,51,.92)"; ctx.fill();
+    ctx.fillStyle = "#fff"; ctx.textAlign = "left"; ctx.fillText(pill, 126, 1043);
+    finish();
   };
   if (token.image) {
     const img = new Image(); img.crossOrigin = "anonymous";
-    img.onload = () => { ctx.save(); ctx.beginPath(); (ctx as any).roundRect(90, 150, 900, 860, 48); ctx.clip(); ctx.drawImage(img, 90, 150, 900, 860); ctx.restore(); finish(); };
-    img.onerror = finish; img.src = token.image;
-  } else finish();
+    img.onload = () => {
+      ctx.save(); rr(72, 284, W - 144, 800, 36); ctx.clip();
+      const s = Math.max((W - 144) / img.width, 800 / img.height);
+      ctx.drawImage(img, 72 + ((W - 144) - img.width * s) / 2, 284 + (800 - img.height * s) / 2, img.width * s, img.height * s);
+      ctx.restore();
+      rr(72, 284, W - 144, 800, 36); ctx.lineWidth = 3; ctx.strokeStyle = "rgba(255,209,102,.85)"; ctx.stroke();
+      artBox();
+    };
+    img.onerror = artBox; img.src = token.image;
+  } else artBox();
 }
-
 function Census({ census, listings, onBuy }: any) {
   const [q, setQ] = useState(""); const [trait, setTrait] = useState("");
   const tokens: any[] = census?.tokens || [];
@@ -299,7 +468,7 @@ function Census({ census, listings, onBuy }: any) {
         {l ? <button className="btn" onClick={() => onBuy(l)}>Buy {fmt(l.price, 7)} ETH</button>
           : <a className="btn ghost" href={itemUrl(t.id)} target="_blank" rel="noreferrer">OpenSea ↗</a>}
       </div></div>); };
-  return <section id="census"><h2>📜 Realm Census</h2>
+  return <section id="census"><span id="gallery" /><h2>📜 Realm Census</h2>
     <p className="sub">{census ? `All ${census.indexed} of 1,111 Chibis indexed with real traits and rarity ranks — including five One-of-One pieces.` : "Indexing all 1,111 Chibis…"}</p>
     {rarest.length > 0 && <><h3>👑 Rarest pieces</h3><div className="grid">{rarest.map(tile)}</div></>}
     <div className="row" style={{ margin: "18px 0" }}>
@@ -474,7 +643,7 @@ function HoldersChat({ hub, account, connect }: any) {
       else setMsg(v.error || "Verification failed.");
     } catch (e: any) { setMsg(e?.message || "Signature rejected."); }
   }
-  return <section><h2>💬 Holders Chat</h2>
+  return <section id="holders-chat"><h2>💬 Holders Chat</h2>
     <p className="sub">For 1+ Chibi holders. Sign a free message (no gas, no approval, cannot move funds); we verify your holding on-chain, then reveal the request-to-join link. Chat admins approve requests on 𝕏.</p>
     <div className="card">
       {hub && hub.count >= 1 && !account && <p className="muted">This preview wallet qualifies — connect it and sign to reveal the join link.</p>}
