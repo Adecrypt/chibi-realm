@@ -126,7 +126,25 @@ export async function GET(req: Request) {
       ((a.chain === "robinhood" ? 0 : 1) - (b.chain === "robinhood" ? 0 : 1)) ||
       (Date.parse(b.createdDate || "") || 0) - (Date.parse(a.createdDate || "") || 0))
       .slice(0, 12).map(({ _disabled, ...f }: any) => f);
-    return json({ status: "ready", count, mintingNow, upcoming, fresh, drops: [...mintingNow, ...upcoming] });
+    // Promote fresh collections that are verifiably minting/upcoming drops:
+    // check each fresh slug against the drop-detail endpoint; only real
+    // stage windows + is_minting move them into the sections above.
+    const freshFinal: any[] = [];
+    await Promise.all(fresh.map(async (f: any) => {
+      try {
+        const det = await os(`/drops/${encodeURIComponent(f.slug)}`, {}, 600);
+        const stages = (det.stages || []).map((st: any) => mapStage(st, f.chain)).filter(Boolean);
+        const cand = { slug: f.slug, name: f.name, image: f.image, chain: f.chain,
+          isMinting: !!det.is_minting, stages, activeStage: null, nextStage: null,
+          totalSupply: det.total_supply ? Number(det.total_supply) : null,
+          maxSupply: det.max_supply ? Number(det.max_supply) : null, url: f.url };
+        if (live(cand)) { mintingNow.push(cand); return; }
+        if (future(cand) && !stages.some(stageLive)) { upcoming.push(cand); return; }
+      } catch {}
+      freshFinal.push(f);
+    }));
+    mintingNow.sort((a: any, b: any) => (a.chain === "robinhood" ? 0 : 1) - (b.chain === "robinhood" ? 0 : 1));
+    return json({ status: "ready", count, mintingNow, upcoming, fresh: freshFinal, drops: [...mintingNow, ...upcoming] });
   } catch (e: any) {
     return json({ status: "unavailable", error: String(e?.message || e), mintingNow: [], upcoming: [], fresh: [], drops: [] }, 200);
   }
