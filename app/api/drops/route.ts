@@ -113,6 +113,7 @@ export async function GET(req: Request) {
       _disabled: !!c.is_disabled || !!c.is_nsfw,
     })).filter((f: any) => {
       if (!f.slug || f.slug === "chibi-realm-" || f._disabled || !f.image || !f.name) return false;
+      if (/test|testing/i.test(f.name) || /test/i.test(f.slug)) return false;
       if (dropSlugs.has(f.slug) || freshSeen.has(f.slug)) return false;
       freshSeen.add(f.slug); return true;
     }).sort((a: any, b: any) =>
