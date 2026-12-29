@@ -29,7 +29,9 @@ function mapStage(s: any, chain: string) {
 async function fetchType(type: string) {
   const out: any[] = []; let cursor: string | null = null;
   for (let page = 0; page < 3; page++) {
-    const j = await os(`/drops?type=${type}&chains=${CHAINS.join(",")}&limit=100${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`, {}, 300);
+    // Omit chains: docs say that returns drops on ALL chains (our old 15-chain
+    // filter could only ever return fewer). Robinhood-first sorting is client/API side.
+    const j = await os(`/drops?type=${type}&limit=100${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`, {}, 300);
     out.push(...(j.drops || [])); cursor = j.next || null;
     if (!cursor) break;
   }
@@ -41,12 +43,15 @@ export async function GET(req: Request) {
   try {
     const count = address ? (await holdingsOf(address)).length : 0;
     if (count < 3) return json({ status: "locked", count, needed: 3 });
-    const [featured, upcomingRaw] = await Promise.all([
+    const [featured, upcomingRaw, recentRaw] = await Promise.all([
       fetchType("featured").catch(() => []),
       fetchType("upcoming").catch(() => []),
+      // recently_minted can surface drops still minting that featured misses;
+      // the live/future filters below decide which section each lands in.
+      fetchType("recently_minted").catch(() => []),
     ]);
     const seen = new Map<string, any>();
-    for (const d of [...featured, ...upcomingRaw]) {
+    for (const d of [...featured, ...upcomingRaw, ...recentRaw]) {
       const slug = d.collection_slug || d.slug; if (!slug) continue;
       const key = `${slug}|${d.chain || ""}`;
       if (!seen.has(key)) seen.set(key, d);
@@ -83,8 +88,39 @@ export async function GET(req: Request) {
     const upcoming = drops.filter((d) => !live(d) && (future(d) || !d.stages.length))
       .sort((a, b) => Date.parse(a.nextStage?.start || a.stages?.[0]?.start || "2999-01-01") -
                       Date.parse(b.nextStage?.start || b.stages?.[0]?.start || "2999-01-01"));
-    return json({ status: "ready", count, mintingNow, upcoming, drops: [...mintingNow, ...upcoming] });
+    // Fresh collections: OpenSea's drops calendar is curated and often sparse
+    // (and may list zero Robinhood drops), so also surface recently-created
+    // collections, Robinhood first. These are NOT confirmed mints — UI copy
+    // says so. List schema (CollectionResponse) has no created_date/supply;
+    // map defensively in case they appear. order_by=created_date per OpenAPI example.
+    const dropSlugs = new Set(drops.map((d) => d.slug));
+    const freshRaw = await Promise.all(
+      [["robinhood", 50], ["ethereum", 20], ["base", 20]].map(async ([chain, limit]) => {
+        try {
+          const j = await os(`/collections?chain=${chain}&order_by=created_date&limit=${limit}`, {}, 600);
+          return (j.collections || []).map((c: any) => ({ c, chain }));
+        } catch { return []; }
+      }));
+    const freshSeen = new Set<string>();
+    const fresh = freshRaw.flat().map(({ c, chain }: any) => ({
+      slug: c.collection || c.slug, name: c.name || c.collection,
+      image: c.image_url || null,
+      chain: c.contracts?.[0]?.chain || chain,
+      createdDate: c.created_date || null,
+      totalSupply: c.total_supply ? Number(c.total_supply) : null,
+      category: c.category || null,
+      url: c.opensea_url || `https://opensea.io/collection/${c.collection}`,
+      _disabled: !!c.is_disabled || !!c.is_nsfw,
+    })).filter((f: any) => {
+      if (!f.slug || f.slug === "chibi-realm-" || f._disabled || !f.image || !f.name) return false;
+      if (dropSlugs.has(f.slug) || freshSeen.has(f.slug)) return false;
+      freshSeen.add(f.slug); return true;
+    }).sort((a: any, b: any) =>
+      ((a.chain === "robinhood" ? 0 : 1) - (b.chain === "robinhood" ? 0 : 1)) ||
+      (Date.parse(b.createdDate || "") || 0) - (Date.parse(a.createdDate || "") || 0))
+      .slice(0, 12).map(({ _disabled, ...f }: any) => f);
+    return json({ status: "ready", count, mintingNow, upcoming, fresh, drops: [...mintingNow, ...upcoming] });
   } catch (e: any) {
-    return json({ status: "unavailable", error: String(e?.message || e), mintingNow: [], upcoming: [], drops: [] }, 200);
+    return json({ status: "unavailable", error: String(e?.message || e), mintingNow: [], upcoming: [], fresh: [], drops: [] }, 200);
   }
 }

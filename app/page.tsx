@@ -638,6 +638,8 @@ function Drops({ hub, account, connect }: any) {
     (!q || (d.name || "").toLowerCase().includes(q.toLowerCase())) && (!chainF || d.chain === chainF));
   const mintingNow = filt(data?.mintingNow || all.filter((d: any) => d.isMinting));
   const upcoming = filt(data?.upcoming || all.filter((d: any) => !d.isMinting));
+  const fresh = filt(data?.fresh || []);
+  const totalDrops = (data?.mintingNow?.length || 0) + (data?.upcoming?.length || 0);
   const chainName = (c: string) => c === "robinhood" ? "Robinhood Chain" : c === "ape_chain" ? "ApeChain" : c === "bera_chain" ? "Berachain" : c ? c[0].toUpperCase() + c.slice(1) : c;
   const countdown = (iso?: string) => {
     if (!iso) return ""; const ms = Date.parse(iso) - Date.now();
@@ -706,12 +708,27 @@ function Drops({ hub, account, connect }: any) {
         <button className={`btn ${!chainF ? "" : "ghost"}`} onClick={() => setChainF("")}>All chains</button>
         {chains.map((c: any) => <button key={c} className={`btn ${chainF === c ? "" : "ghost"}`} onClick={() => setChainF(chainF === c ? "" : c)}>{chainName(c)}</button>)}
       </div>
+      {totalDrops <= 3 && <p className="muted">OpenSea currently lists {totalDrops} drop{totalDrops === 1 ? "" : "s"} across all chains — its drops calendar is curated, so new drops appear here as they're announced. Fresh collections below fill the gap meanwhile.</p>}
       <h3>🔴 Minting now ({mintingNow.length})</h3>
       {mintingNow.length === 0 ? <p className="muted">Nothing minting right now{chainF ? ` on ${chainName(chainF)}` : ""} — check Upcoming below.</p>
         : <div className="grid">{mintingNow.map(card)}</div>}
       <h3 style={{ marginTop: 24 }}>🗓️ Upcoming ({upcoming.length})</h3>
       {upcoming.length === 0 ? <p className="muted">No upcoming drops returned by OpenSea right now — check back soon.</p>
         : <div className="grid">{upcoming.map(card)}</div>}
+      {fresh.length > 0 && <>
+        <h3 style={{ marginTop: 24 }}>🌱 Fresh on Robinhood &amp; beyond ({fresh.length})</h3>
+        <p className="muted">Recently created collections on OpenSea, Robinhood Chain first. These are new collections — not confirmed mints — so check each one on OpenSea before buying or minting anything.</p>
+        <div className="grid">{fresh.map((f: any) => <div className="card" key={`${f.slug}-${f.chain}`}>
+          {f.image && <img src={f.image} alt="" loading="lazy" />}
+          <b>{f.name}</b> <span className="tag">{chainName(f.chain)}</span>
+          {f.category && <span className="tag">{f.category}</span>}
+          {f.createdDate && <div className="muted">Created {new Date(f.createdDate).toLocaleDateString()}</div>}
+          {f.totalSupply && <div className="muted">{f.totalSupply.toLocaleString()} items</div>}
+          <div className="row" style={{ marginTop: 8 }}>
+            <a className="btn" href={f.url} target="_blank" rel="noreferrer">View on OpenSea ↗</a>
+          </div>
+        </div>)}</div>
+      </>}
     </>}
   </section>;
 }
