@@ -627,15 +627,72 @@ function seaportTypedData(protocolAddress: string, p: any) {
 }
 
 function Drops({ hub, account, connect }: any) {
-  const [data, setData] = useState<any>(null); const [q, setQ] = useState(""); const [chainF, setChainF] = useState(""); const [msg, setMsg] = useState("");
+  const [data, setData] = useState<any>(null); const [q, setQ] = useState(""); const [chainF, setChainF] = useState("");
+  const [elig, setElig] = useState<Record<string, any>>({});
   const address = hub?.address;
   useEffect(() => { if (address) api(`/api/drops?address=${address}`).then(setData); }, [address]);
-  const drops = (data?.drops || []).filter((d: any) =>
-    (!q || (d.name || "").toLowerCase().includes(q.toLowerCase())) && (!chainF || d.chain === chainF))
-    .sort((a: any, b: any) => Date.parse(a.stages?.[0]?.start || 0) - Date.parse(b.stages?.[0]?.start || 0));
-  const chains = [...new Set((data?.drops || []).map((d: any) => d.chain).filter(Boolean))];
-  return <section id="drops"><h2>🚀 Upcoming Drops explorer</h2>
-    <p className="sub">Other collections launching on OpenSea — unlocked for wallets holding 3+ Chibis.</p>
+  const all = data?.drops || [];
+  const chains = [...new Set(all.map((d: any) => d.chain).filter(Boolean))]
+    .sort((a: any, b: any) => (a === "robinhood" ? -1 : b === "robinhood" ? 1 : a === "ethereum" ? -1 : b === "ethereum" ? 1 : String(a).localeCompare(String(b))));
+  const filt = (list: any[]) => (list || []).filter((d: any) =>
+    (!q || (d.name || "").toLowerCase().includes(q.toLowerCase())) && (!chainF || d.chain === chainF));
+  const mintingNow = filt(data?.mintingNow || all.filter((d: any) => d.isMinting));
+  const upcoming = filt(data?.upcoming || all.filter((d: any) => !d.isMinting));
+  const chainName = (c: string) => c === "robinhood" ? "Robinhood Chain" : c === "ape_chain" ? "ApeChain" : c === "bera_chain" ? "Berachain" : c ? c[0].toUpperCase() + c.slice(1) : c;
+  const countdown = (iso?: string) => {
+    if (!iso) return ""; const ms = Date.parse(iso) - Date.now();
+    if (ms <= 0) return "live now";
+    const d = Math.floor(ms / 864e5), h = Math.floor(ms % 864e5 / 36e5), m = Math.floor(ms % 36e5 / 6e4);
+    return d > 0 ? `in ${d}d ${h}h` : h > 0 ? `in ${h}h ${m}m` : `in ${m}m`;
+  };
+  async function checkEligibility(d: any) {
+    if (!account) { connect(); return; }
+    setElig((e) => ({ ...e, [d.slug]: { state: "signing" } }));
+    try {
+      const c = await post("/api/drops/eligibility", { action: "challenge", address: account });
+      if (c.status !== "ready") { setElig((e) => ({ ...e, [d.slug]: { state: "error", error: c.error || "Couldn't start eligibility check." } })); return; }
+      // personal_sign only — free, no gas, no approval, cannot move funds.
+      const signature = await getProvider().request({ method: "personal_sign", params: [c.message, account] });
+      setElig((e) => ({ ...e, [d.slug]: { state: "checking" } }));
+      const v = await post("/api/drops/eligibility", { action: "check", slug: d.slug, address: account, nonce: c.nonce, signature });
+      if (v.status === "ready") setElig((e) => ({ ...e, [d.slug]: { state: "done", ...v } }));
+      else setElig((e) => ({ ...e, [d.slug]: { state: "error", error: v.error || "Couldn't verify — check on OpenSea." } }));
+    } catch (err: any) { setElig((e) => ({ ...e, [d.slug]: { state: "error", error: err?.message || "Signature rejected." } })); }
+  }
+  const card = (d: any) => {
+    const e = elig[d.slug];
+    const stageByUuid: Map<string, any> = new Map((d.stages || []).map((s: any) => [s.uuid, s]));
+    return <div className="card" key={`${d.slug}-${d.chain}`}>
+      {d.image && <img src={d.image} alt="" loading="lazy" />}
+      <b>{d.name}</b> <span className="tag">{chainName(d.chain)}</span>
+      {d.isMinting && <span className="tag">🔴 Minting now</span>}
+      {d.maxSupply && <div className="muted">{d.totalSupply ?? "—"} / {d.maxSupply} minted</div>}
+      {(d.stages || []).map((s: any, i: number) => <div key={i} className="muted">
+        <span className="tag">{s.label || "Stage"}</span>
+        {s.start && <> {Date.parse(s.start) > Date.now() ? `starts ${countdown(s.start)} (${new Date(s.start).toLocaleString()})` : `started ${new Date(s.start).toLocaleString()}`}</>}
+        {s.end && Date.parse(s.end) > Date.now() && <> · ends {new Date(s.end).toLocaleString()}</>}
+        {s.price !== null && s.price !== undefined && <> · {s.price === 0 ? "Free" : `${fmt(s.price, 6)} ${s.currency}`}</>}
+        {s.maxPerWallet ? <> · max {s.maxPerWallet}/wallet</> : null}
+        {s.eligibilityType === "public" ? <div>✅ Public stage — open to everyone</div> : <div>🔒 Allowlist stage</div>}
+      </div>)}
+      {(!d.stages || d.stages.length === 0) && <div className="muted">Stage details on OpenSea.</div>}
+      <div className="row" style={{ marginTop: 8 }}>
+        <a className="btn" href={d.url} target="_blank" rel="noreferrer">{d.isMinting ? "Mint on OpenSea ↗" : "View on OpenSea ↗"}</a>
+        <button className="btn alt" disabled={e?.state === "signing" || e?.state === "checking"} onClick={() => checkEligibility(d)}>
+          {e?.state === "signing" ? "Sign in wallet…" : e?.state === "checking" ? "Checking…" : account ? "Check my eligibility" : "Connect to check eligibility"}
+        </button>
+      </div>
+      {e?.state === "done" && <div className="muted" style={{ marginTop: 6 }}>
+        {e.eligible ? "✅ You're eligible" : "❌ Not eligible for this drop"}
+        {(e.stages || []).map((s: any, i: number) => <div key={i}>
+          {stageByUuid.get(s.stageUuid)?.label || "Stage"}: {s.eligible ? `eligible${s.mintsRemaining !== null && s.mintsRemaining !== undefined ? ` · ${s.mintsRemaining} mint(s) remaining` : ""}` : "not eligible"}
+        </div>)}
+      </div>}
+      {e?.state === "error" && <div className="muted" style={{ marginTop: 6 }}>{e.error} <a href={d.url} target="_blank" rel="noreferrer">Check on OpenSea ↗</a></div>}
+    </div>;
+  };
+  return <section id="drops"><h2>🚀 Drops explorer</h2>
+    <p className="sub">Other collections minting on OpenSea — Robinhood Chain, Ethereum, Base and more. Unlocked for wallets holding 3+ Chibis. Eligibility check signs a free message (no gas, no approval, cannot move funds); paste-address previews can't confirm allowlist eligibility.</p>
     {!address && <div className="card"><p>Connect or preview a wallet in My Realm to check your access.</p>
       {!account && <button className="btn alt" onClick={connect}>Connect wallet</button>}</div>}
     {data?.status === "locked" && <div className="card">
@@ -644,28 +701,18 @@ function Drops({ hub, account, connect }: any) {
       <p><a className="btn" href="#floor">Shop the floor</a></p></div>}
     {data?.status === "unavailable" && <p className="muted">You're unlocked, but OpenSea's drops feed is unavailable right now. Check back soon.</p>}
     {data?.status === "ready" && <>
-      <div className="row" style={{ marginBottom: 14 }}>
+      <div className="row" style={{ marginBottom: 14, flexWrap: "wrap" }}>
         <input aria-label="Search drops" placeholder="Search collections…" value={q} onChange={(e) => setQ(e.target.value)} />
-        <select aria-label="Filter chain" value={chainF} onChange={(e) => setChainF(e.target.value)}>
-          <option value="">All chains</option>{chains.map((c: any) => <option key={c} value={c}>{c}</option>)}
-        </select><span className="muted">Sorted by start time</span>
+        <button className={`btn ${!chainF ? "" : "ghost"}`} onClick={() => setChainF("")}>All chains</button>
+        {chains.map((c: any) => <button key={c} className={`btn ${chainF === c ? "" : "ghost"}`} onClick={() => setChainF(chainF === c ? "" : c)}>{chainName(c)}</button>)}
       </div>
-      {drops.length === 0 ? <p className="muted">No upcoming drops returned by OpenSea right now — check back soon.</p> :
-        <div className="grid">{drops.map((d: any) => <div className="card" key={d.slug}>
-          {d.image && <img src={d.image} alt="" loading="lazy" />}
-          <b>{d.name}</b><div className="muted">{d.chain}</div>
-          {(d.stages || []).map((s: any, i: number) => <div key={i} className="muted">
-            <span className="tag">{s.label || "Stage"}</span>
-            {s.start && <> starts {new Date(s.start).toLocaleString()}</>}
-            {s.price !== null && s.price !== undefined && <> · {s.price} {s.currency}</>}
-            {s.maxPerWallet && <> · max {s.maxPerWallet}/wallet</>}
-            {/public/i.test(s.label || "") ? <div>✅ Public stage — eligible</div>
-              : <div>{account ? "Allowlist stage — sign in with your wallet on OpenSea to check eligibility." : "Allowlist stage — connect & sign to check eligibility (preview can't confirm)."}</div>}
-          </div>)}
-          <a className="btn" href={d.url} target="_blank" rel="noreferrer">Mint / view on OpenSea ↗</a>
-        </div>)}</div>}
+      <h3>🔴 Minting now ({mintingNow.length})</h3>
+      {mintingNow.length === 0 ? <p className="muted">Nothing minting right now{chainF ? ` on ${chainName(chainF)}` : ""} — check Upcoming below.</p>
+        : <div className="grid">{mintingNow.map(card)}</div>}
+      <h3 style={{ marginTop: 24 }}>🗓️ Upcoming ({upcoming.length})</h3>
+      {upcoming.length === 0 ? <p className="muted">No upcoming drops returned by OpenSea right now — check back soon.</p>
+        : <div className="grid">{upcoming.map(card)}</div>}
     </>}
-    {msg && <p>{msg}</p>}
   </section>;
 }
 
