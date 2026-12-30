@@ -26,16 +26,21 @@ function mapStage(s: any, chain: string) {
   };
 }
 
-async function fetchType(type: string) {
+async function fetchType(type: string, chain?: string) {
   const out: any[] = []; let cursor: string | null = null;
   for (let page = 0; page < 3; page++) {
-    // Omit chains: docs say that returns drops on ALL chains (our old 15-chain
-    // filter could only ever return fewer). Robinhood-first sorting is client/API side.
-    const j = await os(`/drops?type=${type}&limit=100${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`, {}, 300);
+    const j = await os(`/drops?type=${type}&limit=100${chain ? `&chains=${chain}` : ""}${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`, {}, 300);
     out.push(...(j.drops || [])); cursor = j.next || null;
     if (!cursor) break;
   }
   return out;
+}
+async function fetchAll(type: string) {
+  // All-chains query is curated/sparse; per-chain queries surface more
+  // (especially Robinhood). Merge + dedupe happens in the caller.
+  const chains = [undefined, "robinhood", "ethereum", "base", "polygon", "arbitrum", "optimism", "solana"];
+  const res = await Promise.all(chains.map((c) => fetchType(type, c).catch(() => [])));
+  return res.flat();
 }
 
 export async function GET(req: Request) {
@@ -47,8 +52,8 @@ export async function GET(req: Request) {
     // that already minted, which polluted both sections (Ademola flagged
     // minted-out projects showing as minting/upcoming, 2026-12-30).
     const [featured, upcomingRaw] = await Promise.all([
-      fetchType("featured").catch(() => []),
-      fetchType("upcoming").catch(() => []),
+      fetchAll("featured").catch(() => []),
+      fetchAll("upcoming").catch(() => []),
     ]);
     const recentRaw: any[] = [];
     const seen = new Map<string, any>();
@@ -70,7 +75,7 @@ export async function GET(req: Request) {
       };
     });
     // Enrich with full stage list + supply (detail endpoint), capped for rate limits.
-    await Promise.all(drops.slice(0, 40).map(async (d) => {
+    await Promise.all(drops.slice(0, 80).map(async (d) => {
       try {
         const det = await os(`/drops/${encodeURIComponent(d.slug)}`, {}, 300);
         if (Array.isArray(det.stages) && det.stages.length) d.stages = det.stages.map((s: any) => mapStage(s, d.chain)).filter(Boolean);
@@ -101,7 +106,7 @@ export async function GET(req: Request) {
     // map defensively in case they appear. order_by=created_date per OpenAPI example.
     const dropSlugs = new Set(drops.map((d) => d.slug));
     const freshRaw = await Promise.all(
-      [["robinhood", 50], ["ethereum", 20], ["base", 20]].map(async ([chain, limit]) => {
+      [["robinhood", 100], ["ethereum", 50], ["base", 50]].map(async ([chain, limit]) => {
         try {
           const j = await os(`/collections?chain=${chain}&order_by=created_date&limit=${limit}`, {}, 600);
           return (j.collections || []).map((c: any) => ({ c, chain }));

@@ -541,7 +541,8 @@ function Hub({ hub, account, floor, onBuy, reload }: any) {
   }, [hub]);
   async function doAccept(token: any, offer: any) {
     setBusy(true); setMsg("Revalidating offer with OpenSea…");
-    const p = await post("/api/prepare-accept", { tokenId: token.id, orderHash: offer.orderHash, protocolAddress: offer.protocolAddress, seller: account });
+    const p = await Promise.race([post("/api/prepare-accept", { tokenId: token.id, orderHash: offer.orderHash, protocolAddress: offer.protocolAddress, seller: account }),
+      new Promise((r) => setTimeout(() => r({ status: "timeout", error: "OpenSea took too long preparing this acceptance — try again." }), 45000))]) as any;
     if (p.status !== "ready") { setBusy(false); setSheet(null); setMsg(p.error || "Could not prepare acceptance."); return; }
     setMsg("Confirm the transaction in your wallet…");
     try { const hash = await sendTx(account, p.transaction); setMsg(`Offer accepted — tx ${hash}`); setSheet(null); reload(); }
