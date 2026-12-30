@@ -40,10 +40,21 @@ export async function POST(req: Request) {
       offer: [{ itemType: 2, token: CONTRACT, identifierOrCriteria: String(tokenId), startAmount: "1", endAmount: "1" }],
       consideration, totalOriginalConsiderationItems: consideration.length,
     };
+    // Resolve the REAL conduit for this conduitKey via ConduitController —
+    // approving the generic conduit left listings failing validation
+    // ("ERC721 conduit not approved", 2026-12-30).
+    let conduit = CONDUIT;
+    try {
+      const [addr] = await pub.readContract({ address: "0x00000000F9490004C11Cef243f5400493c00Ad63",
+        abi: [{ type: "function", name: "getConduit", stateMutability: "view", inputs: [{ type: "bytes32" }],
+          outputs: [{ type: "address" }, { type: "bool" }] }] as any,
+        functionName: "getConduit", args: [parameters.conduitKey] } as any) as any;
+      if (addr && addr !== ZERO) conduit = addr;
+    } catch {}
     let approvalTx = null;
     try {
-      const approved = await pub.readContract({ address: CONTRACT, abi: [{ type: "function", name: "isApprovedForAll", stateMutability: "view", inputs: [{ type: "address" }, { type: "address" }], outputs: [{ type: "bool" }] }] as any, functionName: "isApprovedForAll", args: [seller, CONDUIT] } as any);
-      if (!approved) approvalTx = { to: CONTRACT, value: "0", data: encodeFunctionData({ abi: [{ type: "function", name: "setApprovalForAll", stateMutability: "nonpayable", inputs: [{ type: "address" }, { type: "bool" }], outputs: [] }] as any, functionName: "setApprovalForAll", args: [CONDUIT, true] }) };
+      const approved = await pub.readContract({ address: CONTRACT, abi: [{ type: "function", name: "isApprovedForAll", stateMutability: "view", inputs: [{ type: "address" }, { type: "address" }], outputs: [{ type: "bool" }] }] as any, functionName: "isApprovedForAll", args: [seller, conduit] } as any);
+      if (!approved) approvalTx = { to: CONTRACT, value: "0", data: encodeFunctionData({ abi: [{ type: "function", name: "setApprovalForAll", stateMutability: "nonpayable", inputs: [{ type: "address" }, { type: "bool" }], outputs: [] }] as any, functionName: "setApprovalForAll", args: [conduit, true] }) };
     } catch {}
     return json({ status: "ready", tokenId: Number(tokenId), price, days: Number(days),
       feeEth: Number(feeAmount) / 1e18, netEth: Number(sellerAmount) / 1e18, feeBps, fees: feeParts.map((f:any)=>({percent:f.bps/100, recipient:f.recipient})),

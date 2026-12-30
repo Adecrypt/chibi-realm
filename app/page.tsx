@@ -544,8 +544,9 @@ function Hub({ hub, account, floor, onBuy, reload }: any) {
     const p = await Promise.race([post("/api/prepare-accept", { tokenId: token.id, orderHash: offer.orderHash, protocolAddress: offer.protocolAddress, seller: account }),
       new Promise((r) => setTimeout(() => r({ status: "timeout", error: "OpenSea took too long preparing this acceptance — try again." }), 45000))]) as any;
     if (p.status !== "ready") { setBusy(false); setSheet(null); setMsg(p.error || "Could not prepare acceptance."); return; }
-    setMsg("Confirm the transaction in your wallet…");
-    try { const hash = await sendTx(account, p.transaction); setMsg(`Offer accepted — tx ${hash}`); setSheet(null); reload(); }
+    try { setMsg("Switching to Robinhood Chain in your wallet…"); await ensureChain();
+      setMsg("Confirm the transaction in your wallet…");
+      const hash = await walletRequest(getProvider(), { method: "eth_sendTransaction", params: [{ from: account, to: p.transaction.to, value: "0x" + BigInt(p.transaction.value || "0").toString(16), data: p.transaction.data }] }); setMsg(`Offer accepted — tx ${hash}`); setSheet(null); reload(); }
     catch (e: any) { setMsg(e?.message || "Transaction rejected."); }
     setBusy(false);
   }
