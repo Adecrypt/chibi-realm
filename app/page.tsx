@@ -543,6 +543,7 @@ function Hub({ hub, account, floor, onBuy, reload }: any) {
     setBusy(true); setMsg("Revalidating offer with OpenSea…");
     const p = await post("/api/prepare-accept", { tokenId: token.id, orderHash: offer.orderHash, protocolAddress: offer.protocolAddress, seller: account });
     if (p.status !== "ready") { setBusy(false); setSheet(null); setMsg(p.error || "Could not prepare acceptance."); return; }
+    setMsg("Confirm the transaction in your wallet…");
     try { const hash = await sendTx(account, p.transaction); setMsg(`Offer accepted — tx ${hash}`); setSheet(null); reload(); }
     catch (e: any) { setMsg(e?.message || "Transaction rejected."); }
     setBusy(false);

@@ -103,11 +103,14 @@ export async function POST(req: Request) {
       // Clean up one-use tokens from earlier attempts (25-token account cap):
       try {
         const list = await osRaw("/auth/tokens", { headers: { cookie: cookies } });
-        const toks = list.j.tokens || list.j.data || list.j.items || (Array.isArray(list.j) ? list.j : []);
+        const toks = list.j.tokens || list.j.data || list.j.items || list.j.pats || (Array.isArray(list.j) ? list.j : []);
+        console.error(`[eligibility] token-list http=${list.r.status} count=${toks.length} keys=${Object.keys(list.j||{}).join(",")} labels=${toks.map((t:any)=>String(t.label||t.name||"?").slice(0,40)).join("|")}`);
         for (const t of toks) {
           const label = t.label || t.name || "";
           const id = t.id || t.tokenId || t.uuid;
-          if (id && String(label).startsWith("chibi-realm-eligibility"))
+          const scopes = t.scopes || t.scope || [];
+          const ours = String(label).startsWith("chibi-realm") || (Array.isArray(scopes) && scopes.length===1 && scopes[0]==="read:eligibility");
+          if (id && ours)
             await osRaw(`/auth/tokens/${encodeURIComponent(id)}`, { method: "DELETE", headers: { cookie: cookies } }).catch(() => {});
         }
       } catch {}
