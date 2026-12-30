@@ -15,14 +15,18 @@ export async function POST(req: Request) {
     const [col, listingsJ] = await Promise.all([os(`/collections/${SLUG}`), os(`/listings/collection/${SLUG}/best?limit=1`, {}, 60)]);
     const protocolAddress = listingsJ.listings?.[0]?.protocol_address;
     if (!protocolAddress) return json({ status: "unavailable", error: "Could not resolve Seaport protocol address." }, 502);
-    const fee = (col.fees || []).find((f: any) => f.required) || { fee: 6, recipient: null };
-    const feeBps = Math.round(Number(fee.fee) * 100);
+    // Include EVERY required collection fee (marketplace + creator) exactly as
+    // OpenSea reports them, so a creator fee set on OpenSea is honoured here too.
+    const fees = (col.fees || []).filter((f: any) => f.required && Number(f.fee) > 0 && f.recipient);
+    const feeBps = fees.reduce((a: number, f: any) => a + Math.round(Number(f.fee) * 100), 0);
     const total = parseEther(String(price));
-    const feeAmount = (total * BigInt(feeBps)) / 10000n;
+    const feeParts = fees.map((f: any) => ({ bps: Math.round(Number(f.fee) * 100), recipient: f.recipient,
+      amount: (total * BigInt(Math.round(Number(f.fee) * 100))) / 10000n }));
+    const feeAmount = feeParts.reduce((a: bigint, f: any) => a + f.amount, 0n);
     const sellerAmount = total - feeAmount;
     const now = Math.floor(Date.now() / 1000);
     const consideration: any[] = [{ itemType: 0, token: ZERO, identifierOrCriteria: "0", startAmount: sellerAmount.toString(), endAmount: sellerAmount.toString(), recipient: seller }];
-    if (feeAmount > 0n && fee.recipient) consideration.push({ itemType: 0, token: ZERO, identifierOrCriteria: "0", startAmount: feeAmount.toString(), endAmount: feeAmount.toString(), recipient: fee.recipient });
+    for (const f of feeParts) if (f.amount > 0n) consideration.push({ itemType: 0, token: ZERO, identifierOrCriteria: "0", startAmount: f.amount.toString(), endAmount: f.amount.toString(), recipient: f.recipient });
     let counter = "0";
     try {
       const c = await pub.readContract({ address: protocolAddress, abi: [{ type: "function", name: "getCounter", stateMutability: "view", inputs: [{ type: "address" }], outputs: [{ type: "uint256" }] }] as any, functionName: "getCounter", args: [seller] } as any);
@@ -42,7 +46,7 @@ export async function POST(req: Request) {
       if (!approved) approvalTx = { to: CONTRACT, value: "0", data: encodeFunctionData({ abi: [{ type: "function", name: "setApprovalForAll", stateMutability: "nonpayable", inputs: [{ type: "address" }, { type: "bool" }], outputs: [] }] as any, functionName: "setApprovalForAll", args: [CONDUIT, true] }) };
     } catch {}
     return json({ status: "ready", tokenId: Number(tokenId), price, days: Number(days),
-      feeEth: Number(feeAmount) / 1e18, netEth: Number(sellerAmount) / 1e18, feeBps,
+      feeEth: Number(feeAmount) / 1e18, netEth: Number(sellerAmount) / 1e18, feeBps, fees: feeParts.map((f:any)=>({percent:f.bps/100, recipient:f.recipient})),
       protocolAddress, chain: CHAIN_NAME, parameters, approvalTx });
   } catch (e) { return err(e); }
 }

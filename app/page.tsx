@@ -525,48 +525,43 @@ function Census({ census, listings, onBuy }: any) {
 
 function Hub({ hub, account, floor, onBuy, reload }: any) {
   const [budget, setBudget] = useState("0.01"); const [market, setMarket] = useState<any>(null); const [msg, setMsg] = useState("");
+  const [sheet, setSheet] = useState<any>(null); const [priceIn, setPriceIn] = useState(""); const [daysIn, setDaysIn] = useState(7); const [busy, setBusy] = useState(false);
   const isOwner = account && hub.address?.toLowerCase() === account.toLowerCase();
   useEffect(() => {
     if (!hub.tokens?.length) return;
     post("/api/holder-market", { tokenIds: hub.tokens.map((t: any) => t.id) }).then((m) => { if (m.status === "ready") setMarket(m); });
   }, [hub]);
-  async function accept(token: any, offer: any) {
-    if (!confirm(`Accept offer of ${offer.amount} ${offer.currency} for Chibi #${token.id}?\nMarketplace fee 6%, creator royalty 0% — estimated net ${(offer.amount * 0.94).toFixed(7)} ${offer.currency}.`)) return;
-    setMsg("Revalidating offer with OpenSea…");
+  async function doAccept(token: any, offer: any) {
+    setBusy(true); setMsg("Revalidating offer with OpenSea…");
     const p = await post("/api/prepare-accept", { tokenId: token.id, orderHash: offer.orderHash, protocolAddress: offer.protocolAddress, seller: account });
-    if (p.status !== "ready") { setMsg(p.error || "Could not prepare acceptance."); return; }
-    try { const hash = await sendTx(account, p.transaction); setMsg(`Offer accepted — tx ${hash}`); reload(); }
+    if (p.status !== "ready") { setBusy(false); setSheet(null); setMsg(p.error || "Could not prepare acceptance."); return; }
+    try { const hash = await sendTx(account, p.transaction); setMsg(`Offer accepted — tx ${hash}`); setSheet(null); reload(); }
     catch (e: any) { setMsg(e?.message || "Transaction rejected."); }
+    setBusy(false);
   }
-  async function list(token: any) {
-    const priceStr = prompt(`List Chibi #${token.id} for how many ETH? (floor ${floor ? fmt(floor, 7) : "—"})`);
-    if (!priceStr) return; const price = Number(priceStr);
+  async function doList(token: any) {
+    const price = Number(priceIn);
     if (!(price > 0)) { setMsg("Enter a positive price."); return; }
-    if (floor && price < floor / 2 && !confirm(`That's below half the floor (${fmt(floor, 7)} ETH). List anyway at ${price} ETH?`)) return;
-    const days = Number(prompt("Duration in days: 1, 7 or 30", "7") || 7);
-    setMsg("Preparing listing…");
-    const p = await post("/api/prepare-listing", { tokenId: token.id, seller: account, priceEth: price, days });
-    if (p.status !== "ready") { setMsg(p.error || "Could not prepare listing."); return; }
-    if (!confirm(`List #${token.id} at ${p.price} ETH for ${p.days} days?\nFee ${fmt(p.feeEth, 7)} ETH (6%), royalty 0%, you receive ${fmt(p.netEth, 7)} ETH if sold.`)) return;
+    setBusy(true); setMsg("Preparing listing…");
+    const p = await post("/api/prepare-listing", { tokenId: token.id, seller: account, priceEth: price, days: daysIn });
+    if (p.status !== "ready") { setBusy(false); setMsg(p.error || "Could not prepare listing."); return; }
+    setSheet({ kind: "list-confirm", token, prepared: p }); setBusy(false);
+  }
+  async function signList(token: any, p: any) {
+    setBusy(true);
     try {
       if (p.approvalTx) { setMsg("Approve the marketplace in your wallet first…"); await sendTx(account, p.approvalTx); }
       await ensureChain();
-      const { signTypedData } = await import("viem/actions").catch(() => ({} as any));
       const signature = await getProvider().request({ method: "eth_signTypedData_v4", params: [account, JSON.stringify(seaportTypedData(p.protocolAddress, p.parameters))] });
       const s = await post("/api/submit-listing", { parameters: p.parameters, signature, protocolAddress: p.protocolAddress });
       setMsg(s.status === "ready" ? `Listed #${token.id} at ${p.price} ETH 🎉` : (s.error || "Listing submission failed."));
-      reload();
+      if (s.status === "ready") { setSheet(null); reload(); }
     } catch (e: any) { setMsg(e?.message || "Listing cancelled."); }
+    setBusy(false);
   }
-  async function cancel(token: any, listing: any) {
-    if (!confirm(`Cancel listing of #${token.id} at ${fmt(listing.price, 7)} ETH? This is an on-chain transaction (gas applies).`)) return;
-    setMsg("Preparing cancellation…");
-    try {
-      // Seaport cancel(OrderComponents[]) — fetch order components via OpenSea listing lookup is
-      // not exposed publicly, so direct the holder to cancel on OpenSea if unavailable.
-      setMsg("To cancel, open the item on OpenSea and cancel there — then relist here at the new price.");
-      window.open(itemUrl(token.id), "_blank");
-    } catch (e: any) { setMsg(e?.message || "Cancel failed."); }
+  function cancel(token: any) {
+    setMsg("To cancel, open the item on OpenSea and cancel there — then relist here at the new price.");
+    window.open(itemUrl(token.id), "_blank");
   }
   const sweep = floor ? Math.floor(Number(budget || 0) / floor) : 0;
   return <div style={{ marginTop: 16 }}>
@@ -584,22 +579,45 @@ function Hub({ hub, account, floor, onBuy, reload }: any) {
       <a className="btn alt" target="_blank" rel="noreferrer" href={`https://x.com/intent/post?text=${encodeURIComponent(`I hold ${hub.count} Chibis in the realm 🏰 ${tier(hub.count)} status. @chibirealm ${OS}`)}`}>Share on 𝕏</a>
     </div>
     {msg && <p role="status">{msg}</p>}
+    {sheet && <div className="modal" onClick={() => !busy && setSheet(null)}><div className="box" onClick={(e) => e.stopPropagation()}>
+      {sheet.kind === "list" && <><h3>List Chibi #{sheet.token.id} for sale</h3>
+        {sheet.token.image && <img src={sheet.token.image} alt="" />}
+        <p className="muted">Floor {floor ? fmt(floor, 7) : "—"} ETH. Total fees 6% (marketplace + creator, as set on OpenSea) come out of the sale price.</p>
+        <label>Price (ETH)<br /><input inputMode="decimal" value={priceIn} onChange={(e) => setPriceIn(e.target.value)} style={{ width: "100%", fontSize: 18, padding: 10 }} /></label>
+        {floor && Number(priceIn) > 0 && Number(priceIn) < floor / 2 && <p>⚠️ That's below half the floor — double-check before listing.</p>}
+        <div className="row" style={{ margin: "12px 0" }}>{[1, 7, 30].map((d) => <button key={d} className={daysIn === d ? "btn" : "btn ghost"} onClick={() => setDaysIn(d)}>{d} day{d > 1 ? "s" : ""}</button>)}</div>
+        {Number(priceIn) > 0 && <p>You receive ≈ <b>{fmt(Number(priceIn) * 0.94, 7)} ETH</b> if sold.</p>}
+        <div className="row"><button className="btn" disabled={busy} onClick={() => doList(sheet.token)}>{busy ? "Preparing…" : "Continue"}</button>
+        <button className="btn ghost" onClick={() => setSheet(null)}>Cancel</button></div></>}
+      {sheet.kind === "list-confirm" && <><h3>Confirm listing</h3>
+        <p>List <b>#{sheet.token.id}</b> at <b>{sheet.prepared.price} ETH</b> for {sheet.prepared.days} days?</p>
+        <p className="muted">Fees {fmt(sheet.prepared.feeEth, 7)} ETH ({sheet.prepared.feeBps / 100}% total) · you receive {fmt(sheet.prepared.netEth, 7)} ETH if sold. Signing is free — no gas unless a one-time marketplace approval is needed.</p>
+        <div className="row"><button className="btn" disabled={busy} onClick={() => signList(sheet.token, sheet.prepared)}>{busy ? "Waiting for wallet…" : "Sign & list"}</button>
+        <button className="btn ghost" onClick={() => setSheet(null)}>Cancel</button></div></>}
+      {sheet.kind === "accept" && <><h3>Accept offer for #{sheet.token.id}?</h3>
+        {sheet.token.image && <img src={sheet.token.image} alt="" />}
+        <p>Offer: <b>{sheet.offer.amount} {sheet.offer.currency}</b></p>
+        <p className="muted">Total fees 6% (marketplace + creator) — estimated net <b>{(sheet.offer.amount * 0.94).toFixed(7)} {sheet.offer.currency}</b>. Gas applies.</p>
+        <div className="row"><button className="btn" disabled={busy} onClick={() => doAccept(sheet.token, sheet.offer)}>{busy ? "Waiting for wallet…" : "Accept offer"}</button>
+        <button className="btn ghost" onClick={() => setSheet(null)}>Cancel</button></div></>}
+    </div></div>}
     {market?.collectionOffer && <p>Best collection-wide offer: <b>{market.collectionOffer.amount} {market.collectionOffer.currency}</b></p>}
     <div className="grid">{hub.tokens.map((t: any) => {
       const m = market?.perToken?.[t.id];
+      const best = [m?.bestOffer, market?.collectionOffer].filter(Boolean).sort((a: any, b: any) => b.amount - a.amount)[0];
       return <div className="card" key={t.id}>
         {t.image && <img src={t.image} alt={`Chibi Realm #${t.id}`} loading="lazy" />}
         <b>#{t.id}</b>{t.rank ? <span className="muted"> · rank #{t.rank}</span> : null}
         <div>{(t.traits || []).slice(0, 3).map((tr: any) => <span className="tag" key={tr.type}>{tr.value}</span>)}</div>
         {m?.listing && <p className="muted">Listed at {fmt(m.listing.price, 7)} ETH</p>}
-        {m?.bestOffer && <p>Best offer: <b>{m.bestOffer.amount} {m.bestOffer.currency}</b></p>}
+        {best && <p>Best offer: <b>{best.amount} {best.currency}</b>{best === market?.collectionOffer && !m?.bestOffer ? " (collection-wide)" : ""}</p>}
         <div className="row" style={{ marginTop: 8 }}>
           <a className="btn ghost" href="#card">Realm Card</a>
           <a className="btn ghost" href={itemUrl(t.id)} target="_blank" rel="noreferrer">OpenSea ↗</a>
-          {isOwner && m?.bestOffer && <button className="btn" onClick={() => accept(t, m.bestOffer)}>Accept offer</button>}
-          {isOwner && !m?.listing && <button className="btn alt" onClick={() => list(t)}>List for sale</button>}
-          {isOwner && m?.listing && <><button className="btn alt" onClick={() => cancel(t, m.listing)}>Change price</button>
-            <button className="btn ghost" onClick={() => cancel(t, m.listing)}>Cancel listing</button></>}
+          {isOwner && best && <button className="btn" onClick={() => setSheet({ kind: "accept", token: t, offer: best })}>Accept offer {best.amount} {best.currency}</button>}
+          {isOwner && !m?.listing && <button className="btn alt" onClick={() => { setPriceIn(floor ? String(floor) : ""); setDaysIn(7); setSheet({ kind: "list", token: t }); }}>List for sale</button>}
+          {isOwner && m?.listing && <><button className="btn alt" onClick={() => cancel(t)}>Change price</button>
+            <button className="btn ghost" onClick={() => cancel(t)}>Cancel listing</button></>}
         </div>
       </div>;
     })}</div>

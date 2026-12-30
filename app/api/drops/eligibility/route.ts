@@ -25,7 +25,7 @@ function siweMessage(address: string, nonce: string, issuedAt: string) {
 async function osRaw(path: string, init: RequestInit = {}) {
   const r = await fetch(`https://api.opensea.io/api/v2${path}`, {
     ...init, cache: "no-store",
-    headers: { accept: "application/json", "content-type": "application/json", ...(init.headers || {}) },
+    headers: { accept: "application/json", "content-type": "application/json", ...(process.env.OPENSEA_API_KEY ? { "x-api-key": process.env.OPENSEA_API_KEY } : {}), ...(init.headers || {}) },
   } as any);
   const text = await r.text();
   let j: any; try { j = JSON.parse(text); } catch { j = { raw: text }; }
