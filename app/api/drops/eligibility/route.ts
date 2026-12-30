@@ -100,12 +100,23 @@ export async function POST(req: Request) {
       // 2) Scoped PAT (read:eligibility only, 1 day). Unique label per
       // attempt, mirroring the SDK (opensea-sdk-<timestamp>): a static
       // label can collide with a PAT from an earlier attempt.
+      // Clean up one-use tokens from earlier attempts (25-token account cap):
+      try {
+        const list = await osRaw("/auth/tokens", { headers: { cookie: cookies } });
+        const toks = list.j.tokens || list.j.data || list.j.items || (Array.isArray(list.j) ? list.j : []);
+        for (const t of toks) {
+          const label = t.label || t.name || "";
+          const id = t.id || t.tokenId || t.uuid;
+          if (id && String(label).startsWith("chibi-realm-eligibility"))
+            await osRaw(`/auth/tokens/${encodeURIComponent(id)}`, { method: "DELETE", headers: { cookie: cookies } }).catch(() => {});
+        }
+      } catch {}
       const patRes = await osRaw("/auth/tokens", { method: "POST", headers: { cookie: cookies },
         body: JSON.stringify({ label: `chibi-realm-eligibility-${Date.now()}`,
           scopes: ["read:eligibility"], expiresInDays: 1 }) });
       const pat = patRes.j.token || patRes.j.pat || patRes.j.accessToken ||
         patRes.j?.data?.token || patRes.j?.data?.pat || patRes.j?.token?.token;
-      const patId = patRes.j.id || patRes.j?.data?.id;
+      const patId = patRes.j.id || patRes.j?.data?.id || patRes.j.tokenId || patRes.j?.data?.tokenId || patRes.j.uuid;
       if (!patRes.r.ok || !pat)
         return fail("pat", patRes.r.status, patRes.j,
           "OpenSea eligibility token couldn't be created — check on OpenSea instead.");

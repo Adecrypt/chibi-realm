@@ -18,20 +18,28 @@ let activeProvider: any = null;
 const getProvider = () => activeProvider || (typeof window !== "undefined" ? window.ethereum : null);
 function requestWallets() { window.dispatchEvent(new Event("eip6963:requestProvider")); }
 
+function walletRequest(eth: any, args: any, ms = 90000) {
+  return Promise.race([eth.request(args),
+    new Promise((_, rej) => setTimeout(() => rej(new Error("Wallet didn't respond — open your wallet app, check for a pending request, then try again.")), ms))]);
+}
 async function ensureChain() {
   // Only called right before a transaction/signature that needs Robinhood Chain —
   // never on connect (auto chain-switch prompts are a scam-flag trigger).
   const eth = getProvider(); if (!eth) throw new Error("No wallet connected. Connect a wallet first, or paste an address to preview.");
-  try { await eth.request({ method: "wallet_switchEthereumChain", params: [{ chainId: "0x1237" }] }); }
+  const current = await walletRequest(eth, { method: "eth_chainId" }, 15000).catch(() => null);
+  if (current && parseInt(current, 16) === 4663) return;
+  try { await walletRequest(eth, { method: "wallet_switchEthereumChain", params: [{ chainId: "0x1237" }] }, 60000); }
   catch (e: any) {
-    if (e?.code === 4902) await eth.request({ method: "wallet_addEthereumChain", params: [{ chainId: "0x1237", chainName: "Robinhood Chain", nativeCurrency: { name: "Ether", symbol: "ETH", decimals: 18 }, rpcUrls: ["https://rpc.mainnet.chain.robinhood.com"], blockExplorerUrls: ["https://robinhoodchain.blockscout.com"] }] });
-    else throw e;
+    if (e?.code === 4902) {
+      await walletRequest(eth, { method: "wallet_addEthereumChain", params: [{ chainId: "0x1237", chainName: "Robinhood Chain", nativeCurrency: { name: "Ether", symbol: "ETH", decimals: 18 }, rpcUrls: ["https://rpc.mainnet.chain.robinhood.com"], blockExplorerUrls: ["https://robinhoodchain.blockscout.com"] }] }, 60000);
+      await walletRequest(eth, { method: "wallet_switchEthereumChain", params: [{ chainId: "0x1237" }] }, 60000).catch(() => {});
+    } else throw e;
   }
 }
 async function sendTx(from: string, tx: { to: string; value: string; data: string }) {
   await ensureChain();
   const value = "0x" + BigInt(tx.value || "0").toString(16);
-  return getProvider().request({ method: "eth_sendTransaction", params: [{ from, to: tx.to, value, data: tx.data }] });
+  return walletRequest(getProvider(), { method: "eth_sendTransaction", params: [{ from, to: tx.to, value, data: tx.data }] });
 }
 
 export default function Home() {
@@ -548,11 +556,12 @@ function Hub({ hub, account, floor, onBuy, reload }: any) {
     setSheet({ kind: "list-confirm", token, prepared: p }); setBusy(false);
   }
   async function signList(token: any, p: any) {
-    setBusy(true);
+    setBusy(true); setMsg("Waiting for your wallet signature…");
     try {
       if (p.approvalTx) { setMsg("Approve the marketplace in your wallet first…"); await sendTx(account, p.approvalTx); }
       await ensureChain();
-      const signature = await getProvider().request({ method: "eth_signTypedData_v4", params: [account, JSON.stringify(seaportTypedData(p.protocolAddress, p.parameters))] });
+      const signature = await walletRequest(getProvider(), { method: "eth_signTypedData_v4", params: [account, JSON.stringify(seaportTypedData(p.protocolAddress, p.parameters))] });
+      setMsg("Signature received — submitting listing to OpenSea…");
       const s = await post("/api/submit-listing", { parameters: p.parameters, signature, protocolAddress: p.protocolAddress });
       setMsg(s.status === "ready" ? `Listed #${token.id} at ${p.price} ETH 🎉` : (s.error || "Listing submission failed."));
       if (s.status === "ready") { setSheet(null); reload(); }
@@ -580,6 +589,7 @@ function Hub({ hub, account, floor, onBuy, reload }: any) {
     </div>
     {msg && <p role="status">{msg}</p>}
     {sheet && <div className="modal" onClick={() => !busy && setSheet(null)}><div className="box" onClick={(e) => e.stopPropagation()}>
+      {msg && <p role="status">{msg}</p>}
       {sheet.kind === "list" && <><h3>List Chibi #{sheet.token.id} for sale</h3>
         {sheet.token.image && <img src={sheet.token.image} alt="" />}
         <p className="muted">Floor {floor ? fmt(floor, 7) : "—"} ETH. Total fees 6% (marketplace + creator, as set on OpenSea) come out of the sale price.</p>
