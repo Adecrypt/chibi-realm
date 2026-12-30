@@ -33,10 +33,10 @@ export async function POST(req: Request) {
       counter = String(c);
     } catch {}
     const parameters = {
-      offerer: seller, zone: ZERO, zoneHash: "0x" + "0".repeat(64),
+      offerer: seller, zone: listingsJ.listings?.[0]?.protocol_data?.parameters?.zone || "0x000056f7000000ece9003ca63978907a00ffd100", zoneHash: listingsJ.listings?.[0]?.protocol_data?.parameters?.zoneHash || ("0x" + "0".repeat(64)),
       startTime: String(now), endTime: String(now + Number(days) * 86400),
-      orderType: 0, salt: String(BigInt("0x" + Math.random().toString(16).slice(2).padEnd(16, "0"))),
-      conduitKey: CONDUIT_KEY, counter,
+      orderType: listingsJ.listings?.[0]?.protocol_data?.parameters?.orderType ?? 2, salt: String(BigInt("0x" + Math.random().toString(16).slice(2).padEnd(16, "0"))),
+      conduitKey: listingsJ.listings?.[0]?.protocol_data?.parameters?.conduitKey || CONDUIT_KEY, counter,
       offer: [{ itemType: 2, token: CONTRACT, identifierOrCriteria: String(tokenId), startAmount: "1", endAmount: "1" }],
       consideration, totalOriginalConsiderationItems: consideration.length,
     };
