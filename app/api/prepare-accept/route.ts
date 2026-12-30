@@ -11,7 +11,7 @@ export async function POST(req: Request) {
     let f: any; let lastErr: any;
     for (const consideration of [
       { asset_contract_address: CONTRACT, token_id: String(tokenId) },
-      { asset_contract_address: CONTRACT, token_id: String(tokenId), chain: CHAIN_NAME },
+      { asset_contract_address: CONTRACT, token_id: Number(tokenId) },
     ]) {
       try {
         f = await os(`/offers/fulfillment_data`, { method: "POST", headers: { "content-type": "application/json" },
