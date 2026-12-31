@@ -102,3 +102,26 @@ nav{background:rgba(23,11,46,.94);border-bottom:0}
 .wallet-option:disabled{opacity:.6;cursor:wait}
 .wallet-option img{width:36px;height:36px;border-radius:10px;object-fit:contain;background:#fff}
 .wallet-fallback{width:36px;height:36px;display:grid;place-items:center;font-size:24px}
+
+/* ---- wild desktop layout (Ademola, 2026-12-31) ---- */
+.wrap{max-width:1440px;padding:0 28px 96px}
+nav .in{max-width:1440px}
+body{background:
+  radial-gradient(900px 500px at 10% -5%,rgba(124,58,237,.35),transparent 60%),
+  radial-gradient(800px 480px at 95% 15%,rgba(219,39,119,.22),transparent 60%),
+  radial-gradient(700px 600px at 50% 110%,rgba(255,209,102,.10),transparent 60%),
+  #170b2e;background-attachment:fixed}
+.hero{width:100vw;margin-left:calc(50% - 50vw);border-radius:0;padding:88px 24px 76px;
+  background-size:cover,cover;background-position:center;animation:heroPan 26s ease-in-out infinite alternate}
+@keyframes heroPan{from{background-position:center 30%}to{background-position:center 70%}}
+.hero h1{font-size:clamp(40px,6.5vw,92px)}
+.hero::after{content:"🏰 ✨ 🐣 ✨ 🏰 ✨ 🐣 ✨ 🏰";display:block;margin-top:26px;font-size:22px;letter-spacing:14px;animation:floaty 3.2s ease-in-out infinite}
+@keyframes floaty{0%,100%{transform:translateY(0)}50%{transform:translateY(-8px)}}
+.grid{grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:18px}
+.card{transition:transform .18s ease,border-color .18s ease}
+.card:hover{transform:translateY(-5px) rotate(-.4deg);border-color:#7c3aed}
+section{margin:64px 0}
+h2{font-size:clamp(28px,3.6vw,44px)}
+.realm-section{margin:64px calc(50% - 50vw);border-radius:0;padding:56px max(28px,calc(50vw - 692px))}
+@media(max-width:700px){.wrap{padding:0 16px 96px}.hero{padding:52px 18px 44px}.grid{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}}
+@media(prefers-reduced-motion:reduce){.hero,.hero::after{animation:none}.card{transition:none}}
