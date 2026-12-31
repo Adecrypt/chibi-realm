@@ -630,7 +630,8 @@ function Hub({ hub, account, floor, onBuy, reload }: any) {
         <div className="row" style={{ marginTop: 8 }}>
           <a className="btn ghost" href="#card">Realm Card</a>
           <a className="btn ghost" href={itemUrl(t.id)} target="_blank" rel="noreferrer">OpenSea ↗</a>
-          {isOwner && best && <button className="btn" onClick={() => setSheet({ kind: "accept", token: t, offer: best })}>Accept offer {best.amount} {best.currency}</button>}
+          {isOwner && m?.bestOffer && <button className="btn" onClick={() => setSheet({ kind: "accept", token: t, offer: m.bestOffer })}>Accept offer {m.bestOffer.amount} {m.bestOffer.currency}</button>}
+          {isOwner && market?.collectionOffer && market.collectionOffer !== m?.bestOffer && <button className="btn ghost" onClick={() => setSheet({ kind: "accept", token: t, offer: market.collectionOffer })}>Accept collection offer {market.collectionOffer.amount} {market.collectionOffer.currency}</button>}
           {isOwner && !m?.listing && <button className="btn alt" onClick={() => { setPriceIn(floor ? String(floor) : ""); setDaysIn(7); setSheet({ kind: "list", token: t }); }}>List for sale</button>}
           {isOwner && m?.listing && <><button className="btn alt" onClick={() => cancel(t)}>Change price</button>
             <button className="btn ghost" onClick={() => cancel(t)}>Cancel listing</button></>}
