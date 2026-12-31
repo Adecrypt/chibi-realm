@@ -11,7 +11,10 @@ export async function POST(req: Request) {
     const perToken: Record<number, any> = {};
     ids.forEach((id) => { perToken[id] = { bestOffer: null, listing: null }; });
     let collectionOffer: any = null;
+    const nowSec = Math.floor(Date.now() / 1000);
     for (const o of offersJ.offers || []) {
+      const end = Number(o.protocol_data?.parameters?.endTime || 0);
+      if (end && end <= nowSec) continue; // expired offers must not show as accept-able
       const crit = o.criteria?.encoded_token_ids || o.criteria?.contract?.address;
       const amount = o.price?.value ? eth(o.price.value) : 0;
       const entry = { amount, currency: o.price?.currency || "WETH", orderHash: o.order_hash, protocolAddress: o.protocol_address,
