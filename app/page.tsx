@@ -133,9 +133,9 @@ export default function Home() {
 
       <div className="wrap" id="top">
         <header className="hero" style={stats?.banner ? { backgroundImage: `linear-gradient(rgba(27,15,51,.72),rgba(76,29,149,.82)),url(${stats.banner})`, backgroundSize: "cover", backgroundPosition: "center" } : undefined}>
-          <span className="pill">● Mint ended — secondary market only</span>
+          <span className="pill">● Secondary market only</span>
           <h1>1,111 tiny chibis.<br />One big <span className="hl">realm.</span></h1>
-          <p style={{ maxWidth: 640, margin: "0 auto 18px" }}>Hand-styled little characters on Robinhood Chain. Buy directly here, make your Realm Card, check your rarity rank — and hold 3+ Chibis to unlock upcoming OpenSea drops and your eligibility for them.</p>
+          <p className="hero-sub">Hand-styled little characters on Robinhood Chain. Buy directly here, make your Realm Card, check your rarity rank — and hold 3+ Chibis to unlock upcoming OpenSea drops and your eligibility for them.</p>
           <div className="row" style={{ justifyContent: "center" }}>
             <a className="btn" href="#floor">Shop the floor — buy here</a>
             <a className="btn alt" href="#hub">👛 My Realm hub</a>

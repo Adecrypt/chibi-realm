@@ -139,3 +139,4 @@ h2{font-size:clamp(28px,3.6vw,44px)}
   font-size:clamp(56px,10vw,150px);font-weight:950;letter-spacing:6px;line-height:1.05;
   color:transparent;-webkit-text-stroke:2px rgba(167,139,250,.35);user-select:none;margin-top:30px;margin-bottom:-10px}
 @media(prefers-reduced-motion:reduce){.marquee-track{animation:none}}
+.hero-sub{max-width:980px;margin:0 auto 22px;font-size:clamp(17px,1.6vw,21px);line-height:1.65;color:#efe9ff}
