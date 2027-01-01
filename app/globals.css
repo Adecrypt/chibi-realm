@@ -125,3 +125,17 @@ h2{font-size:clamp(28px,3.6vw,44px)}
 .realm-section{margin:64px calc(50% - 50vw);border-radius:0;padding:56px max(28px,calc(50vw - 692px))}
 @media(max-width:700px){.wrap{padding:0 16px 96px}.hero{padding:52px 18px 44px}.grid{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}}
 @media(prefers-reduced-motion:reduce){.hero,.hero::after{animation:none}.card{transition:none}}
+
+/* ---- art everywhere (Ademola, 2027-01-01) ---- */
+.marquee{width:100vw;margin-left:calc(50% - 50vw);overflow:hidden;padding:14px 0;
+  background:linear-gradient(90deg,rgba(124,58,237,.25),rgba(219,39,119,.18),rgba(255,209,102,.15));
+  border-top:2px solid #4c2a85;border-bottom:2px solid #4c2a85;transform:rotate(-1deg) scale(1.02)}
+.marquee.rev{transform:rotate(1deg) scale(1.02)}
+.marquee-track{display:flex;gap:14px;width:max-content;animation:scrollX 46s linear infinite}
+.marquee.rev .marquee-track{animation-direction:reverse}
+.marquee img{width:110px;height:110px;object-fit:cover;border-radius:18px;border:2px solid #7c3aed;flex:none}
+@keyframes scrollX{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+.giant-word{width:100vw;margin-left:calc(50% - 50vw);text-align:center;white-space:nowrap;overflow:hidden;
+  font-size:clamp(56px,10vw,150px);font-weight:950;letter-spacing:6px;line-height:1.05;
+  color:transparent;-webkit-text-stroke:2px rgba(167,139,250,.35);user-select:none;margin-top:30px;margin-bottom:-10px}
+@media(prefers-reduced-motion:reduce){.marquee-track{animation:none}}

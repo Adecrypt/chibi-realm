@@ -144,6 +144,7 @@ export default function Home() {
           </div>
           {stats && <p className="muted" style={{ marginTop: 16 }}>Floor {fmt(stats.floor, 7)} ETH · {stats.owners ?? "—"} owners in the realm · {fmt(stats.volume)} ETH traded</p>}
         </header>
+        <ArtMarquee census={census} />
 
         {notice && <div className="err" role="alert">{notice} <button className="btn ghost" onClick={() => setNotice("")}>Dismiss</button></div>}
 
@@ -172,10 +173,13 @@ export default function Home() {
               </div>))}</div>}
         </section>
 
+        <GiantWord word="CHIBI CHIBI CHIBI" />
         <ChibiOfDay census={census} listings={listings} onBuy={setBuy} />
         <RealmCard census={census} />
         <Census census={census} listings={listings} onBuy={setBuy} />
 
+        <ArtMarquee census={census} reverse />
+        <GiantWord word="REALM REALM REALM" />
         <section id="hub">
           <h2>👛 My Realm</h2>
           <p className="sub">Connect your wallet to see your Chibis, tier, offers and listings — or paste any address for a read-only preview. Never share your seed phrase; this site will never ask for it.</p>
@@ -529,6 +533,20 @@ function Census({ census, listings, onBuy }: any) {
     </div>
     <div className="grid">{filtered.map(tile)}</div>
   </section>;
+}
+
+
+function ArtMarquee({ census, reverse }: any) {
+  const toks = (census?.tokens || []).filter((t: any) => t.image);
+  if (toks.length < 12) return null;
+  const picks = toks.filter((_: any, i: number) => i % 37 === 0).slice(0, 24);
+  const row = [...picks, ...picks];
+  return <div className={`marquee${reverse ? " rev" : ""}`} aria-hidden="true"><div className="marquee-track">
+    {row.map((t: any, i: number) => <img key={i} src={t.image} alt="" loading="lazy" />)}
+  </div></div>;
+}
+function GiantWord({ word }: any) {
+  return <div className="giant-word" aria-hidden="true">{word}</div>;
 }
 
 function Hub({ hub, account, floor, onBuy, reload }: any) {
